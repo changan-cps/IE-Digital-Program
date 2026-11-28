@@ -762,3 +762,8 @@ html.bi .sb-myflow{white-space:nowrap}
 .ts-after:not(.ts-closed) .ts-sum,details.ts-ergo[open] .ts-sum{display:none}
 .panelhead .ts-sum{flex:1 1 auto}
 .ib-chip{margin-right:4px}
+/* round 27: your-turn step badge blue; approval wait amber; re-approval tag; roomier chip on phones */
+.wf-badge.todo{background:#e8f1fb;color:#00467f}
+.wf-badge.wait{background:#fff1ce;color:#6b4700}
+.ap-redo{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#fff4e0;color:#8a4b00;font-size:12px;font-weight:600;white-space:nowrap}
+.ib-chip{padding:5px 10px;line-height:1.35}

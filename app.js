@@ -770,11 +770,13 @@
     return out;
   }
   // สถานะอนุมัติของยอด CT ที่ลดได้ของงานวิเคราะห์ (3 กลุ่มเดียวกับแดชบอร์ด): ok = อนุมัติครบ · pend = รออนุมัติ · ns = ยังไม่ส่ง
+  // ข้อความสถานะอนุมัติแบบเดียวทั้งแอป: สถานะก่อน (รอ Flow ไหน) แล้วค่อยความคืบหน้า
+  const approvalText = av => (av.firstPending >= 0 ? `รอ Flow ${av.firstPending + 1} · ` : '') + `${av.n}/5`;
   function savingStatus(job) {
     const sr = listStations().find(r => gkey(r) === gkey(job)), ap = sr && sr.wf && sr.wf.approval;
     if (!ap || !ap.submitted) return { key: 'ns', n: 0, label: 'ยังไม่ส่งอนุมัติ' };
-    const n = approvalOf(sr.wf).n;
-    return n >= 5 ? { key: 'ok', n, label: 'อนุมัติครบ 5/5' } : { key: 'pend', n, label: `รออนุมัติ ${n}/5` };
+    const av = approvalOf(sr.wf), n = av.n;
+    return n >= 5 ? { key: 'ok', n, label: 'อนุมัติครบ 5/5' } : { key: 'pend', n, fp: av.firstPending + 1, redo: av.redo, label: approvalText(av) };
   }
   // จุด 5 จุดบอกความคืบหน้าการอนุมัติ: ok = อนุมัติแล้ว · redo = ต้องอนุมัติใหม่ · next = ถึงตา
   function approvalDots(w) {
@@ -787,7 +789,7 @@
     const w = r.wf || {}, ap = w.approval || {};
     const j = num(r.jph), load = j ? ctOf(r) / (3600 / j) * 100 : 0;
     if (w.improve === false) return load > 100 ? { key: 'decide', label: 'เกิน TAKT · ต้องทำ Kaizen', alarm: true, load } : { key: 'closed', label: 'ปิด – ไม่ปรับปรุง', load };
-    if (ap.submitted) { const av = approvalOf(w); return av.n >= 5 ? { key: 'approved', label: 'อนุมัติครบ 5/5', load } : { key: 'pending', label: `อนุมัติแล้ว ${av.n}/5` + (av.firstPending >= 0 ? ` · รอ Flow ${av.firstPending + 1}` : ''), sub: av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '', dots: approvalDots(w), load }; }
+    if (ap.submitted) { const av = approvalOf(w); return av.n >= 5 ? { key: 'approved', label: 'อนุมัติครบ 5/5', load } : { key: 'pending', label: approvalText(av), redo: av.redo, sub: av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '', dots: approvalDots(w), load }; }
     if (w.improve === true) { const step = 4 + (w.lineBalance && w.lineBalance.saved ? 1 : 0) + (w.newOis && w.newOis.reviewed ? 1 : 0); return { key: 'progress', label: `กำลังทำ ขั้น ${step}/6`, load }; }
     const adv = advise(r);
     return adv.status === 'improve' ? { key: 'decide', label: load > 100 ? 'เกิน TAKT · ต้องทำ Kaizen' : 'ต้องตัดสินใจ', alarm: load > 100, reasons: adv.reasons, load } : adv.status === 'ok' ? { key: 'ok', label: 'ปกติ', load } : { key: 'nodata', label: 'รอข้อมูล', load };
@@ -907,7 +909,7 @@
     util: { $, $$, uid, esc, ud, num, round1, fmt, TYPES, totals, toast, ask, dateTxt },
     applyShell,
     data: {
-      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, savingStatus,
+      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, savingStatus,
       group: { key: gkey, roundsOf, aggregate, flow: flowFromStation },
       advise, balance, RULES,
       approval: { get: () => (store.approval = store.approval || {}), save: () => persist() },

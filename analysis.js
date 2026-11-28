@@ -301,15 +301,15 @@
   const CONCL = {
     th: { noAfter: 'บันทึกข้อมูล “หลังปรับปรุง” เพื่อให้ระบบสรุปผลเปรียบเทียบอัตโนมัติ', unnamed: 'ไม่ระบุ', head: (n, l) => `งาน “${n}”${l}: `,
       cut: (s, p, b, a) => `ลดรอบเวลา ${s} วิ (${p}%) จาก ${b} วิ เหลือ ${a} วิ`, up: x => `รอบเวลาเพิ่มขึ้น ${x} วิ ควรทบทวน`, same: 'รอบเวลาคงเดิม',
-      va: (b, a) => `. VA ${b}% → ${a}%`, wCut: w => `, ลดความสูญเปล่า ${w} วิ`, wUp: w => `, ความสูญเปล่า (NVA) เพิ่มขึ้น ${w} วิ`, dot: '. ', st: { ok: () => ' [OIS อนุมัติครบ 5/5]', pend: n => ` [OIS รออนุมัติ ${n}/5 — ยังไม่นับเป็นผลที่อนุมัติ]`, ns: () => ' [ยังไม่ส่ง OIS อนุมัติ — ยังไม่นับเป็นผลที่อนุมัติ]' },
+      va: (b, a) => `. VA ${b}% → ${a}%`, wCut: w => `, ลดความสูญเปล่า ${w} วิ`, wUp: w => `, ความสูญเปล่า (NVA) เพิ่มขึ้น ${w} วิ`, dot: '. ', st: { ok: () => ' (OIS อนุมัติครบ 5/5)', pend: (n, f) => ` (OIS รอ Flow ${f} · ${n}/5 — ยังไม่นับเป็นผลที่อนุมัติ)`, ns: () => ' (ยังไม่ส่ง OIS อนุมัติ — ยังไม่นับเป็นผลที่อนุมัติ)' },
       tr: (n, m) => `อบรมพนักงานตามวิธีใหม่รวม ${n} คน ใน ${m} เดือน`, noTr: 'ยังไม่มีบันทึกการอบรม' },
     en: { noAfter: 'Record the “After” data so the system can summarise the comparison automatically', unnamed: 'unnamed', head: (n, l) => `Job “${n}”${l}: `,
       cut: (s, p, b, a) => `cycle time cut by ${s} s (${p}%), from ${b} s to ${a} s`, up: x => `cycle time rose by ${x} s — review needed`, same: 'cycle time unchanged',
-      va: (b, a) => `. VA ${b}% → ${a}%`, wCut: w => `, waste cut by ${w} s`, wUp: w => `, waste (NVA) rose by ${w} s`, dot: '. ', st: { ok: () => ' [OIS fully approved 5/5]', pend: n => ` [OIS awaiting approval ${n}/5 — not yet an approved result]`, ns: () => ' [OIS not submitted — not yet an approved result]' },
+      va: (b, a) => `. VA ${b}% → ${a}%`, wCut: w => `, waste cut by ${w} s`, wUp: w => `, waste (NVA) rose by ${w} s`, dot: '. ', st: { ok: () => ' (OIS fully approved 5/5)', pend: (n, f) => ` (OIS waiting for Flow ${f} · ${n}/5 — not yet an approved result)`, ns: () => ' (OIS not submitted — not yet an approved result)' },
       tr: (n, m) => `${n} operator${n == 1 ? '' : 's'} trained on the new method over ${m} month${m == 1 ? '' : 's'}`, noTr: 'No training recorded yet' },
     zh: { noAfter: '请记录“改善后”数据，系统将自动生成对比总结', unnamed: '未命名', head: (n, l) => `作业“${n}”${l}：`,
       cut: (s, p, b, a) => `周期时间缩短 ${s} 秒（${p}%），由 ${b} 秒降至 ${a} 秒`, up: x => `周期时间增加 ${x} 秒，需复查`, same: '周期时间不变',
-      va: (b, a) => `。VA ${b}% → ${a}%`, wCut: w => `，浪费减少 ${w} 秒`, wUp: w => `，浪费（NVA）增加 ${w} 秒`, dot: '。', st: { ok: () => '［OIS 已全部审批 5/5］', pend: n => `［OIS 待审批 ${n}/5 — 尚未计入已审批成果］`, ns: () => '［OIS 未提交 — 尚未计入已审批成果］' },
+      va: (b, a) => `。VA ${b}% → ${a}%`, wCut: w => `，浪费减少 ${w} 秒`, wUp: w => `，浪费（NVA）增加 ${w} 秒`, dot: '。', st: { ok: () => '（OIS 已全部审批 5/5）', pend: (n, f) => `（OIS 等待 Flow ${f} · ${n}/5 — 尚未计入已审批成果）`, ns: () => '（OIS 未提交 — 尚未计入已审批成果）' },
       tr: (n, m) => `按新方法共培训 ${n} 人，历时 ${m} 个月`, noTr: '尚无培训记录' },
   };
   function conclusion(j, b, a, has, saved, savedPct, wasteCut) {
@@ -321,7 +321,7 @@
     if (!has) return T.noAfter;
     const tr = trainTotals(j.training); const p = [];
     p.push(T.head(j.name || T.unnamed, j.line ? ' (' + j.line + ')' : ''));
-    if (saved > 0) { p.push(T.cut(fmt(saved), fmt(savedPct), fmt(b.ct), fmt(a.ct))); const sv = D().savingStatus(j); p.push(T.st[sv.key](sv.n)); }
+    if (saved > 0) { p.push(T.cut(fmt(saved), fmt(savedPct), fmt(b.ct), fmt(a.ct))); const sv = D().savingStatus(j); p.push(T.st[sv.key](sv.n, sv.fp)); }
     else if (saved < 0) p.push(T.up(fmt(-saved)));
     else p.push(T.same);
     p.push(T.va(fmt(b.vaPct), fmt(a.vaPct)));

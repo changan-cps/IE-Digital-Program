@@ -107,7 +107,7 @@
     p.innerHTML = `<summary class="panelhead"><h2>${title}</h2>${badge || ''}</summary>`;
     p.appendChild(bodyNode); return p;
   }
-  const badgeDone = ok => ok ? '<span class="wf-badge ok">เสร็จ</span>' : '<span class="wf-badge">รอดำเนินการ</span>';
+  const badgeDone = ok => ok ? '<span class="wf-badge ok">เสร็จ</span>' : '<span class="wf-badge todo">รอดำเนินการ</span>';
   const badgeLock = '<span class="wf-badge lock">🔒 ยังไม่ถึง</span>';
 
   // ---- Step 1 ----
@@ -413,7 +413,7 @@
       wd.onclick = async () => { if (await U().ask('ถอนการส่งอนุมัติ OIS นี้? แก้ OIS แล้วค่อยส่งใหม่ได้', [], { ok: 'ถอนการส่ง', cancel: 'ไม่ถอน', danger: true })) { ap.submitted = false; ap.by = ''; delete ap.before; delete ap.ct; if (w.newOis) w.newOis.reviewed = false; saveRec(); render(); } };
       d.appendChild(wd);
     }
-    return panel('6 · ส่งอนุมัติ', d, st.approved ? badgeDone(true) : `<span class="wf-badge">อนุมัติแล้ว ${av.n}/${FLOWS.length}${av.firstPending >= 0 ? ' · รอ Flow ' + (av.firstPending + 1) : ''}${D().approvalDots(w)}</span>`);
+    return panel('6 · ส่งอนุมัติ', d, st.approved ? badgeDone(true) : `<span class="wf-badge wait">${esc(D().approvalText(av))}${D().approvalDots(w)}</span>`);
   }
   async function approve(flowKey) {
     // PIN กลาง: ตรวจที่ server (ผู้ดูแลตั้งที่หน้าหลังบ้าน) ใช้ได้ทุกเครื่อง · PIN ผิดแล้วกล่องเปิดค้างพร้อมข้อความเดิม
