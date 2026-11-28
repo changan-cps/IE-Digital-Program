@@ -158,8 +158,8 @@
 
   // 'zhen' = 中文 + English ในหน้าเดียว (สองภาษาคู่กัน) — เก็บแยกใน 'cps-ie-lang' เพราะ Portal มีแค่ zh / en / th
   const BI = 'zhen', OWN = 'cps-ie-lang';
-  const EN_ONLY = ['s', 'sec', 'items', 'people', 'weekOf', 'periods', 'ppt', 'cumLabel'];   // หน่วย/วันที่ใช้ภาษาอังกฤษอย่างเดียวให้สั้น
-  const LOCALE = { th: 'th-TH', en: 'en-GB', zh: 'zh-CN', zhen: 'en-GB' };
+  const EN_ONLY = ['s', 'sec', 'ppt', 'cumLabel'];   // 中/EN: หน่วยวินาที (s) และป้ายในกราฟใช้ตัวเดียว · คำอื่น (条/人/当周/周) แยกบรรทัดตามภาษา   // หน่วย/วันที่ใช้ภาษาอังกฤษอย่างเดียวให้สั้น
+  const LOCALE = { th: 'th-TH', en: 'en-GB', zh: 'zh-CN', zhen: 'zh-CN' };   // 中/EN: วันที่แบบจีนในบรรทัดหลัก
   let lang = 'th';
   try { const v = localStorage.getItem(KEY); if (D[v]) lang = v; if (localStorage.getItem(OWN) === BI) lang = BI; } catch (e) {}
   const raw = (L, k, a) => { const v = D[L][k] !== undefined ? D[L][k] : D.en[k]; return typeof v === 'function' ? v(...a) : v; };
