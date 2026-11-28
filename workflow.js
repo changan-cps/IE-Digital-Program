@@ -309,6 +309,16 @@
     }
     return panel('4 · Line Balance', d, badgeDone(st.s4));
   }
+  // ชื่อขั้นตอนใน OIS = ข้อมูลผู้ใช้ (ไม่แปล) · การย้ายงานจาก Line Balance = ข้อความระบบ (แปลตามภาษา)
+  // OIS ที่สร้างก่อนหน้านี้เก็บข้อความย้ายงานต่อท้ายชื่อเป็นภาษาไทย: แยกออกตอนแสดง ไม่แก้ข้อมูลเดิม
+  const OLD_MV = [[/\s*\(ส่วนที่ย้ายจาก (.+?)\)$/, m => ({ k: 'splitFrom', st: m[1] })], [/\s*\(ส่วน ([\d.]+) วิ ย้ายไป (.+?)\)$/, m => ({ k: 'splitTo', sec: m[1], st: m[2] })], [/\s*\(ย้ายจาก (.+?)\)$/, m => ({ k: 'from', st: m[1] })]];
+  function oisStepLabel(s) {
+    const { esc, fmt } = U(); let name = String(s.name || ''), mv = s.mv;
+    if (!mv) for (const [re, f] of OLD_MV) { const m = name.match(re); if (m) { mv = f(m); name = name.slice(0, m.index); break; } }
+    const st = mv ? `<span translate="no">${esc(mv.st)}</span>` : '';
+    const note = !mv ? '' : mv.k === 'from' ? `<span>ย้ายมาจาก</span> ${st}` : mv.k === 'splitFrom' ? `<span>ส่วนที่ย้ายมาจาก</span> ${st}` : `<span>ย้ายบางส่วนไป</span> ${st} · ${fmt(Number(mv.sec) || 0)} วิ`;
+    return U().ud(name) + (note ? ` <small class="wf-mv">${note}</small>` : '');
+  }
   // ---- Step 5: New OIS Auto ----
   function panelStep5(st, can) {
     const { esc, fmt, num } = U(); const w = wf(); const r = rec();
@@ -318,7 +328,7 @@
       const o = w.newOis;
       d.innerHTML = `<p>รหัส OIS ใหม่: <b>${esc(o.code)}</b> · สร้างเมื่อ ${esc(U().dateTxt(o.generatedAt, true))}</p>
         <p class="muted">CT ตาม OIS ${fmt((o.steps || []).reduce((t, x) => t + num(x.sec), 0))} วิ${o.lbCt ? ` · เป้าจาก Line Balance ${fmt(o.lbCt)} วิ` : ''}</p>
-        <table class="el-table"><thead><tr><th>#</th><th>ขั้นตอน</th><th>วิ</th><th>ประเภท</th></tr></thead><tbody>${(o.steps || []).map((s, i) => `<tr><td class="idx">${i + 1}</td><td>${U().ud(s.name)}</td><td>${fmt(num(s.sec))}</td><td>${esc(s.type)}</td></tr>`).join('')}</tbody></table>`;
+        <table class="el-table"><thead><tr><th>#</th><th>ขั้นตอน</th><th>วิ</th><th>ประเภท</th></tr></thead><tbody>${(o.steps || []).map((s, i) => `<tr><td class="idx">${i + 1}</td><td>${oisStepLabel(s)}</td><td>${fmt(num(s.sec))}</td><td>${esc(s.type)}</td></tr>`).join('')}</tbody></table>`;
       const sent = w.approval && w.approval.submitted;
       if (sent) d.insertAdjacentHTML('beforeend', '<p class="muted">ส่งอนุมัติแล้ว — แก้ OIS ไม่ได้ระหว่างรออนุมัติ (ถอนการส่งได้ถ้ายังไม่มีใครอนุมัติ หรือให้ฝ่ายอนุมัติกด “ส่งกลับแก้ไข”)</p>');
       else if (o.reviewed) d.insertAdjacentHTML('beforeend', '<p class="wf-okline">✓ ตรวจแล้ว — ส่งอนุมัติได้ในขั้น 6</p>');
@@ -346,11 +356,11 @@
         const names = (m.names || []).map(n => String(n).replace(/\s*\([\d.]+\s*วิ\)\s*$/, ''));   // ชื่อในข้อเสนอมีเวลาต่อท้าย "(27.8 วิ)"
         if (names.length) {
           if (m.from === r.station) steps = steps.filter(x => !names.includes(x.name));
-          if (m.to === r.station) ((fi(m.from) || {}).els || []).filter(e => names.includes(e.name)).forEach(e => steps.push({ name: e.name + ' (ย้ายจาก ' + m.from + ')', sec: r1(num(e.sec)), type: e.type }));
+          if (m.to === r.station) ((fi(m.from) || {}).els || []).filter(e => names.includes(e.name)).forEach(e => steps.push({ name: e.name, sec: r1(num(e.sec)), type: e.type, mv: { k: 'from', st: m.from } }));
         }
         if (m.split) {   // แบ่งบางส่วนของขั้นตอนไปสถานีถัดไป
-          if (m.from === r.station) { const x = steps.find(s => s.name === m.split.name); if (x) { x.sec = r1(Math.max(0, num(x.sec) - num(m.sec))); x.name += ' (ส่วน ' + r1(num(m.sec)) + ' วิ ย้ายไป ' + m.to + ')'; } }
-          if (m.to === r.station) { const e = ((fi(m.from) || {}).els || []).find(e => e.name === m.split.name); steps.push({ name: m.split.name + ' (ส่วนที่ย้ายจาก ' + m.from + ')', sec: r1(num(m.sec)), type: e ? e.type : 'VA' }); }
+          if (m.from === r.station) { const x = steps.find(s => s.name === m.split.name); if (x) { x.sec = r1(Math.max(0, num(x.sec) - num(m.sec))); x.mv = { k: 'splitTo', st: m.to, sec: r1(num(m.sec)) }; } }
+          if (m.to === r.station) { const e = ((fi(m.from) || {}).els || []).find(e => e.name === m.split.name); steps.push({ name: m.split.name, sec: r1(num(m.sec)), type: e ? e.type : 'VA', mv: { k: 'splitFrom', st: m.from } }); }
         }
       });
     }

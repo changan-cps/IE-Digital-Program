@@ -754,3 +754,4 @@ html.bi [data-bi-en]::after{font-size:max(12px,.8em);opacity:.8}
 html.bi [data-bi-en] :not(button)[data-bi-en]::after{display:none}
 html.bi .sb-myflow{white-space:nowrap}
 .wf-ctx{margin-bottom:14px}
+.wf-mv{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#eaf1f7;color:#3d5a72;font-size:12px;white-space:nowrap}
