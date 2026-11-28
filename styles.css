@@ -755,3 +755,4 @@ html.bi [data-bi-en] :not(button)[data-bi-en]::after{display:none}
 html.bi .sb-myflow{white-space:nowrap}
 .wf-ctx{margin-bottom:14px}
 .wf-mv{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#eaf1f7;color:#3d5a72;font-size:12px;white-space:nowrap}
+.adv.wait{background:#fff4e0;color:#8a4b00}
