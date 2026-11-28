@@ -522,7 +522,7 @@
     const t = U().totals(list);
     host.querySelector('#ts-metrics').innerHTML =
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
-      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#a64475') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว');
+      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
     renderEase(); renderSwct(); renderHands();
   }
@@ -783,7 +783,7 @@
     const { fmt } = U(); const t = U().totals(editing.elements);
     host.querySelector('#ts-metrics').innerHTML =
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
-      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#a64475') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว') +
+      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว') +
       (untyped() ? mini('ยังไม่ระบุประเภท', untyped() + ' แถว', '#c0392b') : '');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
     renderSwct();

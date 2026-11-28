@@ -28,7 +28,7 @@
   const TYPES = [
     { k: 'VA', label: 'VA · เพิ่มคุณค่า', color: '#15856b' },
     { k: 'NNVA', label: 'NNVA · จำเป็น แต่ไม่เพิ่มคุณค่า', color: '#6a5acd' },
-    { k: 'NVA', label: 'NVA · สูญเปล่า', color: '#a64475' },
+    { k: 'NVA', label: 'NVA · สูญเปล่า', color: '#c0392b' },
   ];
   function totals(list) {
     const t = { VA: 0, NNVA: 0, NVA: 0, ct: 0, count: (list || []).length };

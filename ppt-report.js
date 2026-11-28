@@ -5,7 +5,7 @@
   const W = 12.567, H = 7.069;                     // ขนาดสไลด์เดียวกับแม่แบบ (11491595 × 6464300 EMU)
   const NAVY = '1F497D', BRAND = '00467F', INK = '17324B', MUTED = '5F7891', GRID = 'E6EDF3', CARD = 'F3F6FA';
   const FONT_EN = 'Noto Sans';
-  const COL = { s1: '2A78D6', s2: 'EB6834', s3: '1BAF7A', s4: 'EDA100', s5: 'E87BA4', VA: '15856B', NNVA: '6A5ACD', NVA: 'A64475', good: '15856B', warn: 'E08A00', bad: 'C0392B' };
+  const COL = { s1: '2A78D6', s2: 'EB6834', s3: '1BAF7A', s4: 'EDA100', s5: 'E87BA4', VA: '15856B', NNVA: '6A5ACD', NVA: 'C0392B', good: '15856B', warn: 'E08A00', bad: 'C0392B' };
   const lbrCol = v => v >= 85 ? COL.good : v >= 70 ? COL.warn : COL.bad;
   const f1 = n => (Math.round(n * 10) / 10).toLocaleString('en-US');
 
