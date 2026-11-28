@@ -1,7 +1,7 @@
 :root{
   --navy:#002d52; --navy2:#00467f; --blue:#00467f; --blue-d:#00365f;
   --ink:#17324b; --muted:#506679; --line:#d8e2ec; --bg:#eef2f7; --card:#fff;
-  --va:#15856b; --nnva:#ad7206; --nva:#a64475; --radius:14px;
+  --va:#15856b; --nnva:#6a5acd; --nva:#a64475; --radius:14px;
   font-family:'IBM Plex Sans Thai',system-ui,-apple-system,'Segoe UI','Noto Sans Thai',sans-serif; font-variant-numeric:tabular-nums; color:var(--ink); font-size:16px;
 }
 *{box-sizing:border-box}

@@ -240,7 +240,7 @@
       ${ph === 'after' ? '<button class="copy ghost" type="button">คัดลอกจาก Before</button>' : ''}
       <button class="add ghost" type="button">＋ ขั้นตอน</button></div></div>
       <div class="tbl"></div>
-      <div class="mini-metrics">${mini('CT', fmt(t.ct) + ' วิ')}${mini('VA', fmt(t.VA) + ' · ' + fmt(t.vaPct) + '%', '#15856b')}${mini('NNVA', fmt(t.NNVA), '#ad7206')}${mini('NVA', fmt(t.NVA), '#a64475')}</div>
+      <div class="mini-metrics">${mini('CT', fmt(t.ct) + ' วิ')}${mini('VA', fmt(t.VA) + ' · ' + fmt(t.vaPct) + '%', '#15856b')}${mini('NNVA', fmt(t.NNVA), '#6a5acd')}${mini('NVA', fmt(t.NVA), '#a64475')}</div>
       <div class="stack">${stack(t)}</div>`;
     if (ph === 'before' && editing.autoBefore) { const nt = document.createElement('p'); nt.className = 'hint'; nt.textContent = D().beforeOf(editing).frozen ? 'Before นี้เก็บไว้ตอนส่ง OIS — ไม่เปลี่ยนตามรอบ Time Study ใหม่' : lockedBy(editing) ? 'OIS ส่งแล้ว แต่ไม่มีค่า Before ที่เก็บไว้ตอนส่ง — แสดงรอบที่ CT สูงสุดในตอนนี้' : 'Before นี้ใช้รอบที่ CT สูงสุดของ Time Study สถานีนี้ และอัปเดตเองเมื่อมีรอบใหม่ · ถ้าแก้ด้วยมือ ระบบจะหยุดเขียนทับ'; sec.appendChild(nt); }
     host.querySelector('#ph-' + ph).replaceChildren(sec);
@@ -269,7 +269,7 @@
   }
   function refreshPhaseMetrics(ph) {
     const { fmt } = U(); const t = U().totals(editing[ph]); const sec = host.querySelector('#ph-' + ph);
-    sec.querySelector('.mini-metrics').innerHTML = mini('CT', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' · ' + fmt(t.vaPct) + '%', '#15856b') + mini('NNVA', fmt(t.NNVA), '#ad7206') + mini('NVA', fmt(t.NVA), '#a64475');
+    sec.querySelector('.mini-metrics').innerHTML = mini('CT', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' · ' + fmt(t.vaPct) + '%', '#15856b') + mini('NNVA', fmt(t.NNVA), '#6a5acd') + mini('NVA', fmt(t.NVA), '#a64475');
     sec.querySelector('.stack').innerHTML = stack(t);
   }
 

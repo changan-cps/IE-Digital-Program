@@ -27,7 +27,7 @@
   const fmt = n => round1(n).toLocaleString('th-TH');
   const TYPES = [
     { k: 'VA', label: 'VA · เพิ่มคุณค่า', color: '#15856b' },
-    { k: 'NNVA', label: 'NNVA · จำเป็น แต่ไม่เพิ่มคุณค่า', color: '#ad7206' },
+    { k: 'NNVA', label: 'NNVA · จำเป็น แต่ไม่เพิ่มคุณค่า', color: '#6a5acd' },
     { k: 'NVA', label: 'NVA · สูญเปล่า', color: '#a64475' },
   ];
   function totals(list) {
