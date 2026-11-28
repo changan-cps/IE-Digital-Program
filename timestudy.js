@@ -171,7 +171,14 @@
         </details>
       </section>
 
-      <details id="ts-s-ergo" class="panel ts-ergo"${s.ergo.risk || s.ergo.notes || (s.ergo.issues || []).length ? ' open' : ''}><summary class="panelhead"><h2>การยศาสตร์ (Ergonomic)</h2>
+      <section class="panel" id="ts-s-el"><div class="panelhead"><h2>Element <span id="ts-count">0</span></h2>
+        <button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div>
+        <div id="ts-table" class="tbl"></div>
+        <div id="ts-metrics" class="mini-metrics"></div>
+        <div id="ts-bar" class="stack"></div>
+        <p class="hint">คะแนนความง่าย: 1 = ยากสุด, 5 = ง่ายสุด · คะแนน ≤ 3 ขึ้นสีแดง = จุดต้องปรับปรุง</p>
+      </section>
+      <details id="ts-s-ergo" class="panel ts-ergo"><summary class="panelhead"><h2>การยศาสตร์ (Ergonomic)</h2><small class="ts-sum"></small>
         <button id="ts-ergo-ai" type="button" class="ghost">🤖 ให้ AI ประเมิน</button></summary>
         <div class="field-grid">
           <label class="field"><span>ระดับความเสี่ยงรวม</span>
@@ -185,22 +192,15 @@
         <p class="hint">AI จะช่วยระบุท่าทางเสี่ยง (แนว RULA/REBA) และจับคู่กับ element ที่เกี่ยวข้องให้อัตโนมัติเมื่อเปิดใช้โหมด AI</p>
       </details>
 
-      <section class="panel" id="ts-s-el"><div class="panelhead"><h2>Element <span id="ts-count">0</span></h2>
-        <button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div>
-        <div id="ts-table" class="tbl"></div>
-        <div id="ts-metrics" class="mini-metrics"></div>
-        <div id="ts-bar" class="stack"></div>
-        <p class="hint">คะแนนความง่าย: 1 = ยากสุด, 5 = ง่ายสุด · คะแนน ≤ 3 ขึ้นสีแดง = จุดต้องปรับปรุง</p>
-      </section>
-      <section class="panel ts-after" id="ts-s-swct" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">ตารางงานมาตรฐาน (SWCT)</button></h2>
+      <section class="panel ts-after" id="ts-s-swct" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">ตารางงานมาตรฐาน (SWCT)</button></h2><small class="ts-sum"></small>
         <div class="head-btns"><label class="swct-takt" title="ว่าง = ใช้ TAKT ของสถานี">TAKT <input id="swct-takt" type="number" min="0" step="0.1" inputmode="decimal"> วิ</label><button id="swct-print" type="button" class="ghost">พิมพ์ SWCT</button></div></div>
         <div id="ts-swct" class="swct-wrap"></div>
       </section>
-      <section class="panel ts-after" id="ts-s-hands" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">แผนภูมิสองมือ (Two-Handed Process Chart)</button></h2>
+      <section class="panel ts-after" id="ts-s-hands" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">แผนภูมิสองมือ (Two-Handed Process Chart)</button></h2><small class="ts-sum"></small>
         <div class="head-btns"><label class="swct-takt">Proposed เทียบกับ <select id="th-cmp"></select></label><button id="th-print" type="button" class="ghost">พิมพ์</button></div></div>
         <div id="th-table" class="tbl"></div><div id="th-chart" class="swct-wrap"></div><div id="th-sum" class="th-sum"></div>
         <p class="hint">○ ทำงาน · ⇨ เคลื่อนย้าย · D รอ/มือว่าง · ▽ ถือค้าง · □ ตรวจสอบ · แถวละ 1 element · AI ร่างให้ แก้ได้ในตารางด้านบน · Proposed = เลือกรอบหลังปรับปรุงของสถานีเดียวกันมาเทียบ</p></section>
-      <section class="panel ts-after" id="ts-s-ease" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">สรุปคะแนนความง่ายในการทำงาน</button></h2></div><div id="ts-ease"></div></section>`;
+      <section class="panel ts-after" id="ts-s-ease" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">สรุปคะแนนความง่ายในการทำงาน</button></h2><small class="ts-sum"></small></div><div id="ts-ease"></div></section>`;
 
     // field bindings
     host.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.value; if (inp.dataset.f === 'station') renderSwct(); saveDraft(); });
@@ -212,11 +212,12 @@
     // รายงาน (SWCT / สองมือ / ความง่าย) พับได้ · บนมือถือเริ่มแบบพับเพื่อให้หน้าจับเวลาสั้น
     const narrow = window.matchMedia && window.matchMedia('(max-width:720px)').matches;
     host.querySelectorAll('.ts-after').forEach(sec => {
-      if (!(sec.id in tsClosed)) tsClosed[sec.id] = narrow;
+      if (!(sec.id in tsClosed)) tsClosed[sec.id] = true;   // ผลวิเคราะห์พับไว้ก่อน (มีสรุปบรรทัดเดียวที่หัวข้อ) · งานหลักคือตาราง Element
       const tog = sec.querySelector('.ts-tog'), paint = () => { sec.classList.toggle('ts-closed', !!tsClosed[sec.id]); tog.setAttribute('aria-expanded', String(!tsClosed[sec.id])); };
       tog.onclick = () => { tsClosed[sec.id] = !tsClosed[sec.id]; paint(); };
       paint();
     });
+    { const eg = host.querySelector('#ts-s-ergo'); if (eg) eg.addEventListener('toggle', sectionSums); host.querySelector('#ergo-risk')?.addEventListener('change', () => setTimeout(sectionSums, 0)); }
     host.querySelectorAll('.ts-nav [data-go]').forEach(b => b.onclick = () => {
       const sec = host.querySelector('#' + b.dataset.go); if (!sec) return;
       if (sec.tagName === 'DETAILS') sec.open = true;
@@ -619,7 +620,7 @@
     const box = host && host.querySelector('#ts-swct'); if (!box) return;
     const list = editing.elements || [];
     if (!list.length) { box.innerHTML = '<div class="empty-row"><p>เพิ่ม element ก่อน แผนภูมิจะสร้างให้อัตโนมัติ</p></div>'; return; }
-    const { fmt } = U(); const r = swctSvg(list, swctTakt());
+    const { fmt } = U(); const r = swctSvg(list, swctTakt()); lastSwct = r; sectionSums();
     const over = r.takt && r.cycle > r.takt;
     box.innerHTML = `<div class="swct-sum"><span>ผู้ปฏิบัติงาน <b>${r.ops}</b> คน</span><span>งานมือ <b>${fmt(r.man)}</b> วิ</span><span>เดิน <b>${fmt(r.walk)}</b> วิ</span><span>รอ <b>${fmt(r.wait)}</b> วิ</span><span>C.T สูงสุด <b>${fmt(r.cycle)}</b> วิ</span><span>TAKT <b>${r.takt ? fmt(r.takt) : '—'}</b>${r.takt ? ' วิ' : ''}</span>${over ? `<span class="swct-over">เกิน TAKT ${fmt(r.cycle - r.takt)} วิ</span>` : ''}${r.machEnd > r.cycle ? `<span class="swct-over">เครื่องจักรทำงานเลยรอบ ${fmt(r.machEnd - r.cycle)} วิ</span>` : ''}</div><div class="swct-scroll">${r.svg}</div>`;
   }
@@ -640,7 +641,7 @@
     return c;
   }
   function renderHands() {
-    const box = host && host.querySelector('#th-table'); if (!box) return;
+    const box = host && host.querySelector('#th-table'); if (!box) return; setTimeout(sectionSums, 0);
     const { esc } = U(); const list = editing.elements || [];
     // ตัวเลือก Proposed = รอบอื่นของสถานีเดียวกัน
     const sel = host.querySelector('#th-cmp'); const G = D().group;
@@ -705,7 +706,7 @@
 
   function renderEase() {
     const { esc } = U(); const box = host.querySelector('#ts-ease'); if (!box) return;
-    const s = easeSummary(editing.elements);
+    const s = easeSummary(editing.elements); sectionSums();
     if (!s.avg) { box.innerHTML = '<div class="empty-row"><p>ยังไม่ได้ให้คะแนน — เลือกคะแนน 1–5 ในตาราง Element</p></div>'; return; }
     box.innerHTML = `<div class="ease-wrap">
       <div class="ease-total"><small>คะแนนเฉลี่ยรวม</small><strong style="color:${easeColor(s.avg)}">${s.avg.toFixed(2)}</strong><span>/ 5</span></div>
@@ -774,10 +775,24 @@
   }
   const totalSteps = list => (list || []).reduce((a, e) => a + Math.max(0, Math.round(U().num(e.steps))), 0);
   const tsClosed = {}, openRows = new Set();
+  let lastSwct = null;
+  function sectionSums() {
+    if (!host || !editing) return; const { fmt } = U(), list = editing.elements || [];
+    const put = (id, h) => { const e = host.querySelector('#' + id + ' .ts-sum'); if (e) e.innerHTML = h; };
+    const r = lastSwct;
+    put('ts-s-swct', r && list.length ? `CT ${fmt(r.cycle)} วิ${r.takt ? ` · TAKT ${fmt(r.takt)} วิ${r.cycle > r.takt ? ` · <span class="wf-warn"><span>เกิน TAKT</span> ${fmt(r.cycle - r.takt)} วิ</span>` : ' · <span class="ok-txt">✓ ไม่เกิน TAKT</span>'}` : ''}` : '');
+    const nH = list.filter(e => e.lh && e.lh.s && e.rh && e.rh.s).length;
+    put('ts-s-hands', list.length ? `<span>ใส่สัญลักษณ์ครบ</span> ${nH}/${list.length}` : '');
+    const es = easeSummary(list);
+    put('ts-s-ease', es.avg ? `<span>เฉลี่ย</span> ${es.avg.toFixed(2)}/5${es.weak.length ? ` · <span class="wf-warn"><span>จุดต้องปรับปรุง</span> ${es.weak.length}</span>` : ''}` : '<span>ยังไม่ได้ให้คะแนน</span>');
+    const rk = (editing.ergo || {}).risk, RK = { low: 'ต่ำ', medium: 'ปานกลาง', high: 'สูง' };
+    put('ts-s-ergo', rk ? `<span>ความเสี่ยงรวม</span> <span class="${rk === 'high' ? 'wf-warn' : ''}">${RK[rk] || rk}</span>` : '<span>ยังไม่ประเมิน</span>');
+  }
   function pinSummary(t) {
     const p = host && host.querySelector('#ts-pin'); if (!p || !editing) return;
     const { fmt } = U(), n = (editing.elements || []).length;
     p.innerHTML = n ? `CT <b>${fmt(t.ct)}</b> วิ · VA <b>${fmt(t.vaPct)}%</b> · ${n} element` : '';
+    sectionSums();
   }
   function refreshMetrics() {
     const { fmt } = U(); const t = U().totals(editing.elements);
