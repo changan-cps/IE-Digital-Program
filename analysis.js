@@ -48,11 +48,11 @@
             <em>${has ? 'ลด ' + fmt(saved) + ' วิ' : 'ยังไม่มี After'}${has ? (sv => ` <span class="sv-chip ${sv.key}">${lockedBy(j) ? '🔒 ' : ''}${esc(sv.label)}</span>`)(D().savingStatus(j)) : lockedBy(j) ? ' · 🔒 OIS ส่งแล้ว' : ''}</em>
             <span class="row-btns"><button data-edit="${j.id}" aria-label="${can ? 'เปิด' : 'ดู'} ${esc(j.name || '')}">${can ? 'เปิด' : 'ดู'}</button>${can && !lockedBy(j) ? `<details class="row-more"><summary aria-label="เพิ่มเติม ${esc(j.name || '')}">⋯</summary><button class="del" data-del="${j.id}" aria-label="ลบ ${esc(j.name || '')}">ลบ</button></details>` : ''}</span></div>`;
         }).join('')}</div></section>`}`;
-    const nb = host.querySelector('#an-new'); if (nb) nb.onclick = () => { editing = blankJob(); renderEditor(); };
+    const nb = host.querySelector('#an-new'); if (nb) nb.onclick = () => { editing = blankJob(); renderEditor(); scrollTo(0, 0); };
     const q = host.querySelector('#an-q'); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); host.querySelectorAll('.recent-row').forEach(r => r.hidden = !!v && !r.textContent.toLowerCase().includes(v)); };
-    const dg = host.querySelector('#an-draft-go'); if (dg) dg.onclick = () => { const d = readDraft(); if (!d) return renderList(); editing = d.j; snaps.set(editing, ''); renderEditor(); };
+    const dg = host.querySelector('#an-draft-go'); if (dg) dg.onclick = () => { const d = readDraft(); if (!d) return renderList(); editing = d.j; snaps.set(editing, ''); renderEditor(); scrollTo(0, 0); };
     const dd = host.querySelector('#an-draft-drop'); if (dd) dd.onclick = async () => { if (await U().ask('ทิ้งร่างงานวิเคราะห์นี้? ข้อมูลในร่างจะหายถาวร', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { dropDraft(); renderList(); } };
-    host.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = structuredClone(D().listJobs().find(j => j.id === b.dataset.edit)); renderEditor(); });
+    host.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = structuredClone(D().listJobs().find(j => j.id === b.dataset.edit)); renderEditor(); scrollTo(0, 0); });
     host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const jb = D().listJobs().find(x => x.id === b.dataset.del); if (lockedBy(jb)) { U().toast('งานนี้ผูกกับ OIS ที่รออนุมัติ — ถอนการส่งหรือให้ฝ่ายอนุมัติส่งกลับแก้ไขก่อน', 6000); return; } D().removeUndo('jobs', b.dataset.del, 'ลบงานวิเคราะห์แล้ว', renderList); });
   }
 
