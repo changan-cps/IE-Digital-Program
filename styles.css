@@ -786,3 +786,14 @@ html.bi [data-bi-en]::after{opacity:1}
 html.bi .dz-att .att-txt{display:block}
 html.bi .dz-neck{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 10px}
 html.bi .dz-neck .linklike{margin-left:14px}
+/* round 31: one approval chip everywhere; KPI details open by tap/keyboard; pull button contrast */
+.ap-chip{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-style:normal;font-size:12px;font-weight:600;line-height:1.25;padding:3px 8px;border-radius:6px;vertical-align:middle;text-align:left}
+.ap-chip.pend{background:#fff4e0;color:#8a4b00}.ap-chip.ok{background:#e4f6ef;color:#12735a}.ap-chip.ns{background:#eef2f6;color:#566a7d}
+.ap-chip .ap-dots{margin-left:0}
+.dz-toplist span.ap-chip,.dz-toplist .ap-chip span{display:inline-flex;flex-direction:row;text-align:left}
+.dz-toplist span.ap-chip{align-self:flex-end;margin-top:3px}
+.lk-ic{font-size:12px;color:var(--muted);white-space:nowrap}
+.dz-more{margin-top:6px;font-size:13px;color:var(--muted)}
+.dz-more summary{cursor:pointer;color:#00467f;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+.dz-more p{margin:4px 0 0;line-height:1.5}
+#an-target .pull.g-hot{background:#0767b8;border-color:#0767b8}

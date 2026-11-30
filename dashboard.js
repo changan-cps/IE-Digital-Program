@@ -194,8 +194,7 @@
       return `<span class="dz-d ${good ? 'up' : 'down'}">${d < 0 ? '▼' : '▲'} ${fmt(Math.abs(d))}${unit} ${t('vsPrev', mode)}</span>`;
     };
     const biLab = l => { const p = String(l).split('\n'); return p.length === 2 && I().bilingual ? '\u2063' + p[0] + '\u2064' + p[1] + '\u2062' : p.join(' '); };
-    const plain = x => String(x).replace(/\u2063([^\u2064]*)\u2064([^\u2062]*)\u2062/g, '$1 / $2');
-    const kpi = (label, val, unit, sub, color, tip) => `<div class="stat"${tip ? ` title="${esc(plain(tip))}"` : ''}><small>${esc(biLab(label))}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + esc(unit) : ''}</em></strong>${sub ? `<span>${sub}</span>` : ''}</div>`;
+    const kpi = (label, val, unit, sub, color, tip) => `<div class="stat"><small>${esc(biLab(label))}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + esc(unit) : ''}</em></strong>${sub ? `<span>${sub}</span>` : ''}${tip ? `<details class="dz-more"><summary>${esc(t('more'))}</summary>${String(tip).split('\n').map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}</div>`;
     const title = scope.team || scope.group || scope.workshop || t('allAreas');
     const levelLabel = t('level_' + (scope.level || 'team'));
     const subT = [scope.workshop, scope.group].filter(x => x && x !== title).join(' / ');
@@ -227,8 +226,8 @@
         ${(() => { const rest = Math.max(0, totRed - redOk - redPend), okV = redOk > 0.05;
           const leg = (c, k, v) => { const [dot, big] = c.split(' '); return `<small class="dz-leg${big ? ' ' + big : ''}"><i class="${dot}"></i>${esc(t(k))} ${fmt(v)} ${esc(s)}</small>`; };
           const sub = nJob ? `<b class="dz-meter" role="img" aria-label="${esc(t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)))}"><i class="ok" style="flex:${redOk}"></i><i class="pend" style="flex:${redPend}"></i><i class="ns" style="flex:${rest}"></i></b>` +
-            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) : esc(t('noJobs'));
-          const tip = nJob ? [okV ? '' : t('noneOk'), t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)), t('redAll', fmt(totRed), nJob)].filter(Boolean).join('\n') : '';
+            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) + leg('ns', 'lgNs', rest) : esc(t('noJobs'));
+          const tip = nJob ? [okV ? '' : t('noneOk'), t('redAll', fmt(totRed), nJob)].filter(Boolean).join('\n') : '';
           return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0', s, sub, okV ? '#15856b' : '', tip); })()}
         ${kpi(I().tn('r_vaAvg'), sumT.ct ? fmt(sumT.VA / sumT.ct * 100) : '—', '%', sumT.ct ? esc(t('r_vaSub')) : '')}
       </div>
@@ -321,7 +320,7 @@
     const top = kz.slice().sort((a, b) => b.red - a.red).slice(0, 6), mx = Math.max(...top.map(k => k.red), 1);
     return `<ol class="dz-toplist">${top.map(k => `<li><div><b>${U().ud(k.j.name || k.j.station || '—')}</b><small class="muted">${esc([k.j.team, k.j.station].filter(Boolean).join(' · '))} · ${esc(U().dateTxt(k.j.date))}</small></div>
       <div class="dz-topbar"><i style="width:${Math.max(2, k.red / mx * 100)}%"></i></div>
-      <span><b>−${fmt(k.red)} ${s}</b><small>${fmt(k.bf)} → ${fmt(k.af)} ${s} (−${fmt(k.pct)}%)</small>${(sv => `<em class="sv-chip ${sv.key}">${esc(sv.label)}</em>${sv.redo ? `<em class="ap-redo">↺ ต้องอนุมัติใหม่ ${sv.redo}</em>` : ''}`)(D().savingStatus(k.j))}</span></li>`).join('')}</ol>`;
+      <span><b>−${fmt(k.red)} ${s}</b><small>${fmt(k.bf)} → ${fmt(k.af)} ${s} (−${fmt(k.pct)}%)</small>${D().savingStatus(k.j).chip}</span></li>`).join('')}</ol>`;
   }
 
   const areaOf = l => { const L = D().scope.level; return [L === 'team' ? '' : l.ws, L === 'team' || L === 'group' ? '' : l.group, L === 'team' ? '' : l.team].filter(Boolean).join(' / ') || l.team || '—'; };

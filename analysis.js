@@ -45,7 +45,7 @@
           const b = { ct: D().beforeOf(j).ct }, a = U().totals(j.after);
           const saved = b.ct - a.ct, has = a.count > 0;
           return `<div class="recent-row"><b>${j.name ? U().ud(j.name) : 'ไม่มีชื่อ'}</b><small>${esc([j.station, j.line, U().dateTxt(j.date)].filter(Boolean).join(' · '))}${can ? '' : ' · ' + esc([j.workshop, j.group, j.team].filter(Boolean).join('/'))}</small>
-            <em>${has ? 'ลด ' + fmt(saved) + ' วิ' : 'ยังไม่มี After'}${has ? (sv => ` <span class="sv-chip ${sv.key}">${lockedBy(j) ? '🔒 ' : ''}${esc(sv.label)}</span>${sv.redo ? ` <span class="ap-redo">↺ ต้องอนุมัติใหม่ ${sv.redo}</span>` : ''}`)(D().savingStatus(j)) : lockedBy(j) ? ' · 🔒 OIS ส่งแล้ว' : ''}</em>
+            <em>${has ? 'ลด ' + fmt(saved) + ' วิ' : 'ยังไม่มี After'}${has ? ' ' + D().savingStatus(j).chip : ''}${lockedBy(j) ? ' <span class="lk-ic">🔒 <span>ล็อก</span></span>' : ''}</em>
             <span class="row-btns"><button data-edit="${j.id}" aria-label="${can ? 'เปิด' : 'ดู'} ${esc(j.name || '')}">${can ? 'เปิด' : 'ดู'}</button>${can && !lockedBy(j) ? `<details class="row-more"><summary aria-label="เพิ่มเติม ${esc(j.name || '')}">⋯</summary><button class="del" data-del="${j.id}" aria-label="ลบ ${esc(j.name || '')}">ลบ</button></details>` : ''}</span></div>`;
         }).join('')}</div></section>`}`;
     const nb = host.querySelector('#an-new'); if (nb) nb.onclick = () => { editing = blankJob(); renderEditor(); scrollTo(0, 0); };

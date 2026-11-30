@@ -774,15 +774,26 @@
   const approvalText = av => (av.firstPending >= 0 ? `รอ Flow ${av.firstPending + 1} · ` : '') + `${av.n}/5`;
   function savingStatus(job) {
     const sr = listStations().find(r => gkey(r) === gkey(job)), ap = sr && sr.wf && sr.wf.approval;
-    if (!ap || !ap.submitted) return { key: 'ns', n: 0, label: 'ยังไม่ส่งอนุมัติ' };
+    if (!ap || !ap.submitted) return { key: 'ns', n: 0, label: 'ยังไม่ส่งอนุมัติ', chip: approvalChip(null) };
     const av = approvalOf(sr.wf), n = av.n;
-    return n >= 5 ? { key: 'ok', n, label: 'อนุมัติครบ 5/5' } : { key: 'pend', n, fp: av.firstPending + 1, redo: av.redo, label: approvalText(av) };
+    return n >= 5 ? { key: 'ok', n, label: 'อนุมัติครบ 5/5', chip: approvalChip(sr.wf) } : { key: 'pend', n, fp: av.firstPending + 1, redo: av.redo, label: approvalText(av), chip: approvalChip(sr.wf) };
   }
   // จุด 5 จุดบอกความคืบหน้าการอนุมัติ: ok = อนุมัติแล้ว · redo = ต้องอนุมัติใหม่ · next = ถึงตา
   function approvalDots(w) {
     const av = approvalOf(w);
     const lab = (k, i) => 'Flow ' + (i + 1) + ' · ' + (av.valid[k] ? 'อนุมัติแล้ว' : av.why[k] ? 'ต้องอนุมัติใหม่' : i === av.firstPending ? 'ถึงตา' : 'ยังไม่ถึง');
     return `<span class="ap-dots" role="img" aria-label="${FLOW_KEYS.map(lab).join(' · ')}">${FLOW_KEYS.map((k, i) => `<i title="${lab(k, i)}"${av.valid[k] ? ' class="ok">✓' : av.why[k] ? ' class="redo">↺' : i === av.firstPending ? ' class="next">' : '>'}</i>`).join('')}</span>`;
+  }
+  // ชิปสถานะอนุมัติแบบเดียวทั้งแอป: [รอ Flow n (· ฝ่าย) · k/5][จุด 5 จุด — ↺ = ฝ่ายที่ต้องอนุมัติใหม่]
+  function approvalChip(w, opt) {
+    const ap = (w && w.approval) || {};
+    if (!ap.submitted) return '<span class="ap-chip ns">ยังไม่ส่งอนุมัติ</span>';
+    const av = approvalOf(w);
+    if (av.n >= 5) return '<span class="ap-chip ok">✓ อนุมัติครบ 5/5</span>';
+    const FL = (window.CPSWorkflow && window.CPSWorkflow.FLOWS) || [], f = FL[av.firstPending];
+    let lab = approvalText(av); if (opt && opt.dept && f) lab = lab.replace(/^(รอ Flow \d+)/, '$1 · ' + f.name.split('·').pop().trim());
+    const tip = av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '';
+    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${approvalDots(w)}</span>`;
   }
   // สถานะของสถานีชุดเดียวทั้งแอป (ชิปในตาราง · การ์ดสรุป · แดชบอร์ด)
   function statusOf(r) {
@@ -909,7 +920,7 @@
     util: { $, $$, uid, esc, ud, num, round1, fmt, TYPES, totals, toast, ask, dateTxt },
     applyShell,
     data: {
-      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, savingStatus,
+      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, approvalChip, savingStatus,
       group: { key: gkey, roundsOf, aggregate, flow: flowFromStation },
       advise, balance, RULES,
       approval: { get: () => (store.approval = store.approval || {}), save: () => persist() },
