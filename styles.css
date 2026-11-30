@@ -767,3 +767,7 @@ html.bi .sb-myflow{white-space:nowrap}
 .wf-badge.wait{background:#fff1ce;color:#6b4700}
 .ap-redo{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#fff4e0;color:#8a4b00;font-size:12px;font-weight:600;white-space:nowrap}
 .ib-chip{padding:5px 10px;line-height:1.35}
+/* round 28: locked-round banner; re-approval tag in lists; 中/EN English line at full contrast */
+.ts-lockbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ts-lockbar button{margin-left:auto}
+.dz-toplist span .ap-redo{align-self:flex-end;margin-top:3px;font-style:normal}
+html.bi [data-bi-en]::after{opacity:1}

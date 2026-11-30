@@ -256,7 +256,17 @@
     const en = host.querySelector('#ergo-notes'); en.value = s.ergo.notes || ''; en.oninput = () => s.ergo.notes = en.value;
     host.querySelector('#ts-ergo-ai').onclick = e => { e.preventDefault(); host.querySelector('.ts-ergo').open = true; aiAnalyze(); };
     if (videoUrl) { v.src = videoUrl; host.querySelector('#ts-empty').hidden = true; }
+    { const lk = submittedFor(s); if (lk && D().canEdit()) host.querySelector('.page-head').insertAdjacentHTML('afterend', unlockedId === s.id
+        ? `<div class="ro-banner ts-lockbar">✎ กำลังแก้รอบที่ใช้กับ OIS ของ <b translate="no">${esc(lk.station)}</b> ที่ส่งอนุมัติแล้ว — การแก้ไม่เปลี่ยน OIS ที่ส่ง (ใช้ค่าตอนส่ง)</div>`
+        : `<div class="ro-banner ts-lockbar">🔒 รอบนี้ใช้กับ OIS ของ <b translate="no">${esc(lk.station)}</b> ที่ส่งอนุมัติแล้ว — ดูได้อย่างเดียว · แก้ได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข <button type="button" class="ghost" id="ts-unlock">แก้รอบนี้ต่อ</button></div>`);
+      const ub = host.querySelector('#ts-unlock'); if (ub) ub.onclick = () => { unlockedId = s.id; renderEditor(); }; }
     renderTable();
+  }
+  // รอบที่ OIS ส่งแล้วใช้อยู่: อ่านอย่างเดียวจนกว่าจะกด "แก้รอบนี้ต่อ" (ปุ่มดู/เล่นวิดีโอ/พับส่วนยังใช้ได้)
+  function applyLock() {
+    if (!host || !editing || !submittedFor(editing) || unlockedId === editing.id || !D().canEdit()) return;
+    host.querySelectorAll('#tab-timestudy input:not(#ts-file), #tab-timestudy select:not(#ts-rate):not(#th-cmp), #tab-timestudy textarea').forEach(x => { x.disabled = true; });
+    host.querySelectorAll('#ts-save, #ts-addrow, .r-del, #ts-ai, #ts-ai-top, #ts-ergo-ai, #ts-mark, #ts-lap, #ts-undo, .r-type button, #ts-frames-btn, #ts-sound, #ts-sound-els').forEach(b => { b.disabled = true; });
   }
 
   function fld(label, key, val, ph, type) {
@@ -525,7 +535,7 @@
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
       mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
-    renderEase(); renderSwct(); renderHands();
+    renderEase(); renderSwct(); renderHands(); applyLock();
   }
   // ---- ตารางงานมาตรฐาน (Standardized Work Combination Table) ----
   const KINDS = [['manual', 'งานมือ'], ['walk', 'เดิน'], ['wait', 'รอ'], ['auto', 'เครื่องจักร']];
@@ -774,7 +784,7 @@
     return tr;
   }
   const totalSteps = list => (list || []).reduce((a, e) => a + Math.max(0, Math.round(U().num(e.steps))), 0);
-  const tsClosed = {}, openRows = new Set();
+  const tsClosed = {}, openRows = new Set(); let unlockedId = null;
   let lastSwct = null;
   function sectionSums() {
     if (!host || !editing) return; const { fmt } = U(), list = editing.elements || [];
