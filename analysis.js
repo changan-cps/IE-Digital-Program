@@ -173,24 +173,43 @@
 
   // ---- เป้าหมายคะแนนความง่าย ก่อน/หลัง รายมิติ ----
   const TDIMS = [['t', 'หมุนตัว'], ['u', 'ยกแขน'], ['v', 'ก้มหลัง'], ['w', 'ของหนัก'], ['avg', 'รวม']];
-  function matchStudyEase() {
-    const G = D().group; const agg = G.aggregate(G.roundsOf(G.key(editing)));
-    return agg && agg.ease.avg ? agg.ease : null;
+  function matchStudyEase(job) {
+    const G = D().group; const agg = G.aggregate(G.roundsOf(G.key(job || editing)));
+    return agg && agg.ease.avg ? Object.assign({ rounds: agg.n }, agg.ease) : null;
+  }
+  // มิติที่คะแนน "ปัจจุบัน" ในงานนี้ต่างจาก Time Study ตอนนี้ (ปัดสองตำแหน่ง)
+  function easeDiff(job) {
+    const live = matchStudyEase(job), tg = job.targets || {}; if (!live) return { live: null, keys: [] };
+    const keys = TDIMS.map(([k]) => k).filter(k => { const r = tg[k]; return r && r.now !== '' && r.now != null && live[k] && Math.abs(Number(r.now) - Math.round(live[k] * 100) / 100) >= 0.01; });
+    return { live, keys };
   }
   function targets() {
     const tg = editing.targets || (editing.targets = {});
     const el = host.querySelector('#an-target');
     el.innerHTML = `<div class="panelhead"><h2>เป้าหมายคะแนนความง่าย (ก่อน → หลัง)</h2><button class="pull ghost" type="button">ดึงคะแนนปัจจุบันจาก Time Study</button></div>
       <div class="tbl"><table class="el-table"><thead><tr><th>มิติ</th><th>คะแนนปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => `<tr data-k="${k}"><td><b>${l}</b></td><td><input class="g-now r-sec" type="number" min="1" max="5" step="0.01"></td><td><input class="g-goal r-sec" type="number" min="1" max="5" step="0.01"></td><td><input class="g-act" placeholder="มาตรการที่จะทำ"></td></tr>`).join('')}</tbody></table></div>
+      <div class="g-src"></div>
       <p class="hint">คะแนน 1 = ยากสุด, 5 = ง่ายสุด · เลือกสถานีในข้อมูลงานเพื่อดึงคะแนนปัจจุบันจาก Time Study อัตโนมัติ</p>`;
+    const srcLine = () => {
+      const box = el.querySelector('.g-src'), { live, keys } = easeDiff(editing), src = tg._src;
+      el.querySelectorAll('tr[data-k]').forEach(tr => { const k = tr.dataset.k, off = keys.includes(k), i = tr.querySelector('.g-now');
+        tr.classList.toggle('g-off', off); i.title = live && live[k] ? 'Time Study: ' + (Math.round(live[k] * 100) / 100) : ''; });
+      const anyNow = TDIMS.some(([k]) => tg[k] && tg[k].now !== '' && tg[k].now != null);
+      const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
+      box.innerHTML = (keys.length ? `<p class="g-warn"><span>⚠ คะแนนปัจจุบันไม่ตรงกับ Time Study ตอนนี้</span> (<span>มิติที่ไม่ตรง</span>: ${keys.length}) ${lockedBy(editing) ? '<small>· <span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span></small>' : '<button type="button" class="ghost g-sync">อัปเดตจาก Time Study</button>'}</p>` : '')
+        + (from ? `<p class="g-from">${from}</p>` : '');
+      const sb = box.querySelector('.g-sync'); if (sb) sb.onclick = () => el.querySelector('.pull').click();
+    };
     el.querySelectorAll('tr[data-k]').forEach(tr => {
       const k = tr.dataset.k; const row = tg[k] || (tg[k] = { now: '', goal: '', act: '' });
-      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => row[f] = i.value; });
+      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f === 'now') srcLine(); }; });
     });
+    srcLine();
     el.querySelector('.pull').onclick = () => {
       const e = matchStudyEase();
       if (!e) { U().toast('ไม่พบ Time Study ชื่อเดียวกับงานนี้ที่มีคะแนนแล้ว'); return; }
       TDIMS.forEach(([k]) => { const v = e[k]; if (v) (tg[k] || (tg[k] = {})).now = (Math.round(v * 100) / 100).toString(); });
+      tg._src = { at: new Date().toISOString(), n: e.rounds };
       targets(); U().toast('ดึงคะแนนปัจจุบันแล้ว');
     };
   }
@@ -242,7 +261,8 @@
       <div class="tbl"></div>
       <div class="mini-metrics">${mini('CT', fmt(t.ct) + ' วิ')}${mini('VA', fmt(t.VA) + ' · ' + fmt(t.vaPct) + '%', '#15856b')}${mini('NNVA', fmt(t.NNVA), '#6a5acd')}${mini('NVA', fmt(t.NVA), '#c0392b')}</div>
       <div class="stack">${stack(t)}</div>`;
-    if (ph === 'before' && editing.autoBefore) { const nt = document.createElement('p'); nt.className = 'hint'; nt.textContent = D().beforeOf(editing).frozen ? 'Before นี้เก็บไว้ตอนส่ง OIS — ไม่เปลี่ยนตามรอบ Time Study ใหม่' : lockedBy(editing) ? 'OIS ส่งแล้ว แต่ไม่มีค่า Before ที่เก็บไว้ตอนส่ง — แสดงรอบที่ CT สูงสุดในตอนนี้' : 'Before นี้ใช้รอบที่ CT สูงสุดของ Time Study สถานีนี้ และอัปเดตเองเมื่อมีรอบใหม่ · ถ้าแก้ด้วยมือ ระบบจะหยุดเขียนทับ'; sec.appendChild(nt); }
+    if (ph === 'before' && editing.autoBefore) { const nt = document.createElement('p'); nt.className = 'hint'; const noSnap = !D().beforeOf(editing).frozen && lockedBy(editing); if (noSnap) nt.className = 'hint g-warn';
+      nt.textContent = D().beforeOf(editing).frozen ? 'Before นี้เก็บไว้ตอนส่ง OIS — ไม่เปลี่ยนตามรอบ Time Study ใหม่' : noSnap ? 'OIS ฉบับนี้ส่งก่อนมีงานวิเคราะห์นี้ จึงไม่มี Before ที่เก็บไว้ — ตอนนี้ใช้รอบที่ CT สูงสุดแทน · ระบบจะเก็บค่าถาวรเมื่อส่ง OIS ฉบับแก้ไขครั้งถัดไป' : 'Before นี้ใช้รอบที่ CT สูงสุดของ Time Study สถานีนี้ และอัปเดตเองเมื่อมีรอบใหม่ · ถ้าแก้ด้วยมือ ระบบจะหยุดเขียนทับ'; sec.appendChild(nt); }
     host.querySelector('#ph-' + ph).replaceChildren(sec);
     const tbl = sec.querySelector('.tbl');
     if (!list.length) tbl.innerHTML = `<div class="empty-row"><p>${ph === 'after' ? 'คัดลอกจาก Before แล้วแก้ หรือ ＋ ขั้นตอน' : 'กด ＋ ขั้นตอน เพื่อเพิ่มรายการ'}</p></div>`;
@@ -369,7 +389,7 @@
     const row = (l, bb, aa) => `<tr><th>${l}</th><td>${bb}</td><td>${has ? aa : '—'}</td></tr>`;
     const elTbl = (list, cap) => !list.length ? '' : `<h3>${cap}</h3><table class="el"><thead><tr><th>#</th><th>ขั้นตอน</th><th>วิ</th><th>ประเภท</th></tr></thead><tbody>${list.map((e, i) => `<tr><td>${i + 1}</td><td>${U().ud(e.name)}</td><td style="text-align:right">${fmt(num(e.sec))}</td><td>${e.type}</td></tr>`).join('')}</tbody></table>`;
     win.document.write(`<!doctype html><meta charset="utf-8"><title>รายงานวิเคราะห์งาน · ${esc(j.name || '')}</title>
-<style>body{font-family:system-ui,'Segoe UI',sans-serif;color:#17324b;padding:26px;max-width:900px;margin:auto}h1{border-bottom:3px solid #0879d5;padding-bottom:12px}h2{margin:24px 0 8px}table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}th,td{border:1px solid #cbd7e2;padding:7px 9px;text-align:left}th{background:#eef5fb}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;font-size:14px;margin:14px 0}.concl{line-height:1.8;background:#f3f7fa;padding:12px;border-radius:8px}@media print{@page{size:A4;margin:14mm}}</style>
+<style>body{font-family:system-ui,'Segoe UI',sans-serif;color:#17324b;padding:26px;max-width:900px;margin:auto}.warn{background:#fff4da;border:1px solid #f1e0b0;color:#6b4700;padding:8px 12px;border-radius:6px}.src{color:#5b6f82;font-size:13px}h1{border-bottom:3px solid #0879d5;padding-bottom:12px}h2{margin:24px 0 8px}table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}th,td{border:1px solid #cbd7e2;padding:7px 9px;text-align:left}th{background:#eef5fb}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;font-size:14px;margin:14px 0}.concl{line-height:1.8;background:#f3f7fa;padding:12px;border-radius:8px}@media print{@page{size:A4;margin:14mm}}</style>
 <body onload="print()"><h1>รายงานวิเคราะห์งาน (Before / After)</h1>
 <div class="meta"><div><b>งาน:</b> ${U().ud(j.name || '—')}</div><div><b>สาย/สถานี:</b> ${esc(j.line || '—')}</div><div><b>ผู้ปฏิบัติงาน:</b> ${U().ud(j.operator || '—')}</div><div><b>ผู้วิเคราะห์:</b> ${esc(j.analyst || '—')}</div><div><b>วันที่:</b> ${esc(j.date || '—')}</div><div><b>ปัญหา:</b> ${U().ud(j.problem || '—')}</div></div>
 <p><b>เป้าหมาย:</b> ${U().ud(j.target || '—')}</p>
@@ -378,7 +398,7 @@ ${row('รอบเวลา (วิ)', fmt(b.ct), fmt(a.ct))}${row('VA (วิ)
 </tbody></table><p><b>${has ? 'ลดรอบเวลา ' + fmt(saved) + ' วิ (' + fmt(savedPct) + '%)' : 'ยังไม่มีข้อมูลหลังปรับปรุง'}</b></p>
 <h2>รายละเอียดขั้นตอน</h2>${elTbl(j.before, 'ก่อนปรับปรุง')}${elTbl(j.after, 'หลังปรับปรุง')}
 <h2>สังเกตหน้างาน</h2>${!(j.observe || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หัวข้อ</th><th>สภาพปัจจุบัน</th><th>ผลต่อความง่าย</th></tr></thead><tbody>${j.observe.map(o => `<tr><td>${esc(o.item)}</td><td>${esc(o.now)}</td><td>${esc(o.effect)}</td></tr>`).join('')}</tbody></table>`}
-<h2>เป้าหมายคะแนนความง่าย</h2>${!TDIMS.some(([k]) => j.targets && j.targets[k] && (j.targets[k].now || j.targets[k].goal)) ? '<p>—</p>' : `<table class="el"><thead><tr><th>มิติ</th><th>ปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => { const r = (j.targets || {})[k] || {}; return `<tr><td>${l}</td><td>${esc(r.now || '—')}</td><td>${esc(r.goal || '—')}</td><td>${esc(r.act || '')}</td></tr>`; }).join('')}</tbody></table>`}
+<h2>เป้าหมายคะแนนความง่าย</h2>${easeDiff(j).keys.length ? '<p class="warn">⚠ คะแนนปัจจุบันในตารางนี้ไม่ตรงกับ Time Study ล่าสุด — อัปเดตในแอปก่อนใช้รายงาน</p>' : ''}${j.targets && j.targets._src ? `<p class="src">ดึงจาก Time Study ${j.targets._src.n} รอบ · ${esc(U().dateTxt(j.targets._src.at))}</p>` : ''}${!TDIMS.some(([k]) => j.targets && j.targets[k] && (j.targets[k].now || j.targets[k].goal)) ? '<p>—</p>' : `<table class="el"><thead><tr><th>มิติ</th><th>ปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => { const r = (j.targets || {})[k] || {}; return `<tr><td>${l}</td><td>${esc(r.now || '—')}</td><td>${esc(r.goal || '—')}</td><td>${esc(r.act || '')}</td></tr>`; }).join('')}</tbody></table>`}
 <h2>ข้อเสนอปรับปรุง (4M1E)</h2>${!(j.suggest || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หมวด</th><th>ข้อเสนอ</th><th>ลำดับ</th></tr></thead><tbody>${j.suggest.slice().sort((x, y) => (x.prio || '').localeCompare(y.prio || '')).map(s => `<tr><td>${esc(catLabel(s.cat))}</td><td>${esc(s.text)}</td><td>${esc(s.prio)}</td></tr>`).join('')}</tbody></table>`}
 <h2>การอบรม (รายเดือน)</h2>${!(j.training || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>เดือน</th><th>คน</th><th>ผู้สอน</th><th>หัวข้อ</th></tr></thead><tbody>${j.training.slice().sort((x, y) => (y.month || '').localeCompare(x.month || '')).map(r => `<tr><td>${esc(r.month)}</td><td style="text-align:right">${fmt(num(r.count))}</td><td>${esc(r.trainer)}</td><td>${esc(r.topic)}</td></tr>`).join('')}</tbody></table><p>รวม ${tr.people} คน · ${tr.months} เดือน</p>`}
 <h2>สรุป</h2><p class="concl" translate="no">${esc(conclusion(j, b, a, has, saved, savedPct, b.NVA - a.NVA))}</p>`);
