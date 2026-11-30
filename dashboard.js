@@ -194,7 +194,8 @@
       return `<span class="dz-d ${good ? 'up' : 'down'}">${d < 0 ? '▼' : '▲'} ${fmt(Math.abs(d))}${unit} ${t('vsPrev', mode)}</span>`;
     };
     const biLab = l => { const p = String(l).split('\n'); return p.length === 2 && I().bilingual ? '\u2063' + p[0] + '\u2064' + p[1] + '\u2062' : p.join(' '); };
-    const kpi = (label, val, unit, sub, color) => `<div class="stat"><small>${esc(biLab(label))}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + esc(unit) : ''}</em></strong>${sub ? `<span>${sub}</span>` : ''}</div>`;
+    const plain = x => String(x).replace(/\u2063([^\u2064]*)\u2064([^\u2062]*)\u2062/g, '$1 / $2');
+    const kpi = (label, val, unit, sub, color, tip) => `<div class="stat"${tip ? ` title="${esc(plain(tip))}"` : ''}><small>${esc(biLab(label))}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + esc(unit) : ''}</em></strong>${sub ? `<span>${sub}</span>` : ''}</div>`;
     const title = scope.team || scope.group || scope.workshop || t('allAreas');
     const levelLabel = t('level_' + (scope.level || 'team'));
     const subT = [scope.workshop, scope.group].filter(x => x && x !== title).join(' / ');
@@ -207,8 +208,8 @@
     const att = overSt.length || lowL.length || pendN ? `<section class="dz-att" role="status"><b>${esc(t('attTitle'))}</b>` +
       (overSt.length ? `<span class="att-block">▲ ${esc(t('attOverHead', overSt.length))} ${overSt.slice(0, 4).map(r => `<button type="button" class="linklike" data-wfst="${esc(r.id)}">${esc(r.station)} ${fmt(ldOf(r))}%</button>`).join(', ')}</span>` : '') +
       (lowL.length ? `<span class="${lowL.some(l => l.lbr < 70) ? 'att-block">▲' : 'att-wait">⚠'} ${esc(t('attLow', lowL.length, list(lowL.map(l => l.model + ' / ' + l.sub + ' ' + fmt(l.lbr) + '%'), 3)))}</span>` : '') +
-      lowL.map(l => { const nr = D().listStations().find(r => r.station === l.neck); return nr && D().ctInfo(nr).src !== 'after' ? `<span class="dz-neck">● ${esc(t('attNeck', l.neck, fmt(l.max)))} <button type="button" class="linklike" data-wfst="${esc(nr.id)}">${esc(t('attOpenWf'))}</button></span>` : ''; }).join('') +
-      (pendN ? `<span class="dz-neck att-info">⏳ ${esc(t('attPend', pendN))}</span>` : '') +
+      lowL.map(l => { const nr = D().listStations().find(r => r.station === l.neck); return nr && D().ctInfo(nr).src !== 'after' ? `<span class="dz-neck"><span class="att-txt">● ${esc(t('attNeck', l.neck, fmt(l.max)))}</span> <button type="button" class="linklike" data-wfst="${esc(nr.id)}">${esc(t('attOpenWf'))}</button></span>` : ''; }).join('') +
+      (pendN ? `<span class="dz-neck att-info"><span class="att-txt">⏳ ${esc(t('attPend', pendN))}</span></span>` : '') +
       `<button type="button" class="ghost" data-goto>${esc(t('attGo'))}</button></section>` : '';
 
     el.innerHTML = `
@@ -220,14 +221,15 @@
       ${!D().canEdit() ? `<div class="ro-banner">${esc(t('roBanner'))}</div>` : ''}
       ${att}
       <div class="cards dz-cards">
-        ${lb.lines.length ? kpi('Line Balance Rate', fmt(lb.lbr) + '%', '', esc(t('linesLow', lb.lines.length, lb.low) + ' · ' + t('target85')), lbrColor(lb.lbr)) : kpi('Line Balance Rate', '—', '', esc(t('noStation')))}
-        ${kpi(I().tn('r_ctLatest', mode), iCt >= 0 ? fmt(avg(B[iCt])) : '—', t('sec'), iCt >= 0 ? esc(B[iCt].long + ' · ' + t('fromN', B[iCt].st.length)) + (same && same.n ? '<br>' + delta(same.cur, same.prev, ' ' + s, true) + ` <small class="dz-same">${esc(t('sameSt', same.n))}</small>` : same ? `<br><small class="dz-same">${esc(t('noSame'))}</small>` : '') : esc(t('noStudy')))}
+        ${lb.lines.length ? kpi('Line Balance Rate', fmt(lb.lbr) + '%', '', esc(t('target85')), lbrColor(lb.lbr), t('linesLow', lb.lines.length, lb.low)) : kpi('Line Balance Rate', '—', '', esc(t('noStation')))}
+        ${kpi(I().tn('r_ctLatest', mode), iCt >= 0 ? fmt(avg(B[iCt])) : '—', t('sec'), iCt >= 0 ? (same && same.n ? delta(same.cur, same.prev, ' ' + s, true) : esc(B[iCt].long)) : esc(t('noStudy')),
+            '', iCt >= 0 ? [B[iCt].long, t('fromN', B[iCt].st.length), same && same.n ? t('sameSt', same.n) : same ? t('noSame') : ''].filter(Boolean).join('\n') : '')}
         ${(() => { const rest = Math.max(0, totRed - redOk - redPend), okV = redOk > 0.05;
           const leg = (c, k, v) => { const [dot, big] = c.split(' '); return `<small class="dz-leg${big ? ' ' + big : ''}"><i class="${dot}"></i>${esc(t(k))} ${fmt(v)} ${esc(s)}</small>`; };
           const sub = nJob ? `<b class="dz-meter" role="img" aria-label="${esc(t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)))}"><i class="ok" style="flex:${redOk}"></i><i class="pend" style="flex:${redPend}"></i><i class="ns" style="flex:${rest}"></i></b>` +
-            (okV ? '' : `<small class="dz-leg dz-none">${esc(t('noneOk'))}</small>`) +
-            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) + leg('ns', 'lgNs', rest) + `<small class="dz-leg dz-all">${esc(t('redAll', fmt(totRed), nJob))}</small>` : esc(t('noJobs'));
-          return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0', s, sub, okV ? '#15856b' : ''); })()}
+            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) : esc(t('noJobs'));
+          const tip = nJob ? [okV ? '' : t('noneOk'), t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)), t('redAll', fmt(totRed), nJob)].filter(Boolean).join('\n') : '';
+          return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0', s, sub, okV ? '#15856b' : '', tip); })()}
         ${kpi(I().tn('r_vaAvg'), sumT.ct ? fmt(sumT.VA / sumT.ct * 100) : '—', '%', sumT.ct ? esc(t('r_vaSub')) : '')}
       </div>
       <p class="muted dz-sub">Time Study <b>${nSt}</b> ${esc(t('items'))} (${esc(t('latestData', mode, iCt >= 0 ? B[iCt].st.length : 0))}) · ${esc(t('trained'))} <b>${trained}</b> ${esc(t('people'))}</p>

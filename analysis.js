@@ -187,22 +187,29 @@
     const tg = editing.targets || (editing.targets = {});
     const el = host.querySelector('#an-target');
     el.innerHTML = `<div class="panelhead"><h2>เป้าหมายคะแนนความง่าย (ก่อน → หลัง)</h2><button class="pull ghost" type="button">ดึงคะแนนปัจจุบันจาก Time Study</button></div>
-      <div class="tbl"><table class="el-table"><thead><tr><th>มิติ</th><th>คะแนนปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => `<tr data-k="${k}"><td><b>${l}</b></td><td><input class="g-now r-sec" type="number" min="1" max="5" step="0.01"></td><td><input class="g-goal r-sec" type="number" min="1" max="5" step="0.01"></td><td><input class="g-act" placeholder="มาตรการที่จะทำ"></td></tr>`).join('')}</tbody></table></div>
+      <div class="tbl"><table class="el-table"><thead><tr><th>มิติ</th><th>คะแนนปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => `<tr data-k="${k}"><td><b>${l}</b></td><td><input class="g-now r-sec" type="number" min="1" max="5" step="0.01"><span class="g-ts" translate="no"></span></td><td><input class="g-goal r-sec" type="number" min="1" max="5" step="0.01"><span class="g-note"></span></td><td><input class="g-act" placeholder="มาตรการที่จะทำ"></td></tr>`).join('')}</tbody></table></div>
       <div class="g-src"></div>
-      <p class="hint">คะแนน 1 = ยากสุด, 5 = ง่ายสุด · เลือกสถานีในข้อมูลงานเพื่อดึงคะแนนปัจจุบันจาก Time Study อัตโนมัติ</p>`;
+      <p class="hint">${editing.station ? 'คะแนน 1 = ยากสุด, 5 = ง่ายสุด' : 'คะแนน 1 = ยากสุด, 5 = ง่ายสุด · เลือกสถานีในข้อมูลงานเพื่อดึงคะแนนปัจจุบันจาก Time Study อัตโนมัติ'}</p>`;
     const srcLine = () => {
       const box = el.querySelector('.g-src'), { live, keys } = easeDiff(editing), src = tg._src;
-      el.querySelectorAll('tr[data-k]').forEach(tr => { const k = tr.dataset.k, off = keys.includes(k), i = tr.querySelector('.g-now');
-        tr.classList.toggle('g-off', off); i.title = live && live[k] ? 'Time Study: ' + (Math.round(live[k] * 100) / 100) : ''; });
+      const low = [];
+      el.querySelectorAll('tr[data-k]').forEach(tr => { const k = tr.dataset.k, off = keys.includes(k), r = tg[k] || {}, lv = live && live[k] ? Math.round(live[k] * 100) / 100 : null;
+        tr.classList.toggle('g-off', off); tr.querySelector('.g-ts').textContent = off && lv != null ? '→ TS ' + lv : '';
+        // เป้าต้องสูงกว่าคะแนนปัจจุบัน (5 = ง่ายสุด) · เทียบกับค่าใน Time Study ถ้ามี
+        const cur = lv != null ? lv : (r.now !== '' && r.now != null ? Number(r.now) : null), g = r.goal !== '' && r.goal != null ? Number(r.goal) : null;
+        const bad = cur != null && g != null && g <= cur; tr.classList.toggle('g-low', bad); if (bad && k !== 'avg') low.push(k);
+        tr.querySelector('.g-note').innerHTML = bad ? '<span>เป้าไม่สูงกว่าคะแนนปัจจุบัน</span> (' + cur + ')' : ''; });
+      const nOff = keys.filter(k => k !== 'avg').length;
       const anyNow = TDIMS.some(([k]) => tg[k] && tg[k].now !== '' && tg[k].now != null);
       const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
-      box.innerHTML = (keys.length ? `<p class="g-warn"><span>⚠ คะแนนปัจจุบันไม่ตรงกับ Time Study ตอนนี้</span> (<span>มิติที่ไม่ตรง</span>: ${keys.length}) ${lockedBy(editing) ? '<small>· <span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span></small>' : '<button type="button" class="ghost g-sync">อัปเดตจาก Time Study</button>'}</p>` : '')
+      box.innerHTML = (nOff ? `<p class="g-warn"><span>⚠ คะแนนปัจจุบันไม่ตรงกับ Time Study ตอนนี้</span> (<span>มิติที่ไม่ตรง</span>: ${nOff}) · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนปัจจุบันจาก Time Study" ด้านบน</span>'}</p>` : '')
+        + (low.length ? `<p class="g-warn"><span>⚠ เป้าหมายต้องสูงกว่าคะแนนปัจจุบัน — ตั้งเป้าใหม่</span> (<span>มิติ</span>: ${low.length})</p>` : '')
         + (from ? `<p class="g-from">${from}</p>` : '');
-      const sb = box.querySelector('.g-sync'); if (sb) sb.onclick = () => el.querySelector('.pull').click();
+      const pb = el.querySelector('.pull'); if (pb) pb.classList.toggle('g-hot', nOff > 0);
     };
     el.querySelectorAll('tr[data-k]').forEach(tr => {
       const k = tr.dataset.k; const row = tg[k] || (tg[k] = { now: '', goal: '', act: '' });
-      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f === 'now') srcLine(); }; });
+      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f !== 'act') srcLine(); }; });
     });
     srcLine();
     el.querySelector('.pull').onclick = () => {
