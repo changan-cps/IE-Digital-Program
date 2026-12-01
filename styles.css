@@ -836,3 +836,18 @@ html.bi .dz-neck .linklike{margin-left:14px}
 .ai-ois ul{margin:6px 0 4px;padding-left:18px}.ai-ois li{margin:4px 0;line-height:1.45}
 .ai-k{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:0 6px;background:#eef2f6;color:#33475b}
 .ai-k-safety,.ai-k-quality{background:#fde8e6;color:#a12a1f}
+/* round 35: AI output stays blue until a person accepts it; OIS-check kinds blue (advice, not blocked); AI text ≥11px */
+#an-obs tr.ai-row td,#an-4m tr.ai-row td{background:#eef5fd}
+#an-obs tr.ai-row input,#an-obs tr.ai-row select,#an-4m tr.ai-row input,#an-4m tr.ai-row select{border-color:#9cc3ea}
+tr.ai-row .ai-tag{margin-right:2px}
+tr.ai-row td:last-child{white-space:nowrap}
+tr.ai-row .ai-take,#an-target .ai-sug .ai-take{min-height:32px;padding:2px 12px;margin-right:6px;font-size:13px;border-radius:8px;border:1px solid #0767b8;background:#fff;color:#0767b8;font-weight:600}
+.ai-bulk{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-left:auto;font-size:13px;color:#123d63}
+.ai-bulk .ghost{min-height:32px;padding:2px 12px}
+#an-target .ai-sug{max-width:none;margin-top:6px}
+.dz-aisum-list.ais-pending .ais-in{background:#eef5fd;border-color:#9cc3ea}
+.dz-aisum-foot .ais-on{color:#12735a;font-weight:600;font-size:14px}
+.ai-k-safety,.ai-k-quality{background:#dbe9f8;color:#0b4f8a}
+.ai-k{background:#e8f1fb;color:#0b4f8a}
+.ai-sug small{font-size:12px}
+.ai-tag,.ai-sug>b,.ai-sug-bar b,.ai-tr b{font-size:11px}

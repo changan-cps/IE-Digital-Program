@@ -125,31 +125,51 @@
       ergo: agg && agg.latest.ergo ? { risk: agg.latest.ergo.risk || '', notes: agg.latest.ergo.notes || '' } : null
     };
     if (!body.before.length) { U().toast('ยังไม่มีข้อมูล Before ให้ AI วิเคราะห์'); return; }
-    const has = (j.observe || []).length || (j.suggest || []).length || Object.values(j.targets || {}).some(t => t && (t.goal || t.act));
-    if (!await U().ask(has ? 'ส่งข้อมูลตัวเลขของงานนี้ (ไม่มีภาพ) ให้ AI ร่าง แล้วแทนที่ข้อสังเกต ข้อเสนอ และเป้าหมายที่มีอยู่?' : 'ส่งข้อมูลตัวเลขของงานนี้ (ไม่มีภาพ) ให้ AI ร่างข้อสังเกต ข้อเสนอ 4M1E + ECRS และเป้าหมายคะแนน?', [])) return;
+    if (!await U().ask('ส่งข้อมูลตัวเลขของงานนี้ (ไม่มีภาพ) ให้ AI ร่างข้อสังเกต ข้อเสนอ 4M1E + ECRS และเป้าหมายคะแนน? ข้อเสนอของ AI จะเพิ่มเป็นแถวสีฟ้าให้กดรับทีละแถว — ของที่มีอยู่ไม่ถูกแทนที่', [])) return;
     aiBusy = true; const btn = host.querySelector('#an-ai'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังร่าง…';
     try {
       const res = await window.CPS.sheet.call({ action: 'aisuggest' }, body);
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       const s = v => String(v == null ? '' : v).trim();
       const cats = CATS.map(c => c[0]), prios = PRIOS.map(p => p[0]);
-      j.observe = (res.observe || []).map(o => ({ id: U().uid(), item: s(o.item), now: s(o.now), effect: s(o.effect), ai: true })).filter(o => o.item || o.now);
-      j.suggest = (res.suggest || []).map(x => ({ id: U().uid(), cat: cats.includes(x.cat) ? x.cat : 'method', text: s(x.text), prio: prios.includes(x.prio) ? x.prio : 'P2', ecrs: 'ECRS'.includes(x.ecrs) && x.ecrs ? x.ecrs : '', el: s(x.el), ai: true })).filter(x => x.text);
+      // ข้อเสนอรอบก่อนที่ยังไม่มีใครรับ → แทนด้วยรอบนี้ · แถวที่คนเขียนหรือรับแล้วไม่ถูกแตะ
+      const nObs = (res.observe || []).map(o => ({ id: U().uid(), item: s(o.item), now: s(o.now), effect: s(o.effect), ai: true, pending: true })).filter(o => o.item || o.now);
+      const nSug = (res.suggest || []).map(x => ({ id: U().uid(), cat: cats.includes(x.cat) ? x.cat : 'method', text: s(x.text), prio: prios.includes(x.prio) ? x.prio : 'P2', ecrs: 'ECRS'.includes(x.ecrs) && x.ecrs ? x.ecrs : '', el: s(x.el), ai: true, pending: true })).filter(x => x.text);
+      j.observe = (j.observe || []).filter(o => !o.pending).concat(nObs);
+      j.suggest = (j.suggest || []).filter(o => !o.pending).concat(nSug);
       const tg = j.targets || (j.targets = {});
       TDIMS.forEach(([dk]) => {
         const now = body.ease_now ? body.ease_now[dk] : 0; const t = (res.targets || {})[dk];
         if (!now && !t) return;
         const row = tg[dk] || (tg[dk] = { now: '', goal: '', act: '' });
         if (now && !row.now) row.now = String(now);
-        if (t) { let g = parseFloat(t.goal); if (Number.isFinite(g)) { if (now) g = Math.max(g, now); row.goal = String(Math.min(5, Math.round(g * 100) / 100)); } if (s(t.act)) row.act = s(t.act); }
+        delete row.ai;
+        if (t) { let g = parseFloat(t.goal); const ai = {}; if (Number.isFinite(g)) { if (now) g = Math.max(g, now); ai.goal = String(Math.min(5, Math.round(g * 100) / 100)); } if (s(t.act)) ai.act = s(t.act); if (ai.goal || ai.act) row.ai = ai; }
       });
+      const nTg = TDIMS.filter(([dk]) => tg[dk] && tg[dk].ai).length;
       j.aiSuggestAt = Date.now();
       observe(); suggest(); targets();
-      U().toast(`AI ร่างให้ ${j.observe.length} ข้อสังเกต · ${j.suggest.length} ข้อเสนอ — ตรวจแก้แล้วกดบันทึก`);
+      U().toast(`AI เสนอ ${nObs.length} ข้อสังเกต · ${nSug.length} ข้อเสนอ · ${nTg} เป้าหมาย (แถวสีฟ้า) — กด “ใช้” ที่แถวที่เห็นด้วย แล้วกดบันทึก`, 8000);
     } catch (e) { U().toast('AI ร่างไม่สำเร็จ: ' + e.message); }
     aiBusy = false; btn.disabled = false; btn.textContent = label;
   }
 
+  // ---- ข้อเสนอของ AI ที่ยังไม่มีใครรับ: แถวสีฟ้า + ป้าย AI + ปุ่ม ใช้/ทิ้ง · รับแล้วจึงเป็นข้อมูลของงาน ----
+  function aiBulk(el, list, redraw) {
+    const n = list.filter(o => o.pending).length; if (!n) return;
+    el.querySelector('.panelhead').insertAdjacentHTML('beforeend', `<span class="ai-bulk"><span class="ai-tag">AI</span> <span>รอตรวจ</span> ${n} <button type="button" class="ghost ai-all">ใช้ทั้งหมด</button><button type="button" class="linklike ai-none">ทิ้งทั้งหมด</button></span>`);
+    el.querySelector('.ai-all').onclick = () => { list.forEach(o => { delete o.pending; }); redraw(); };
+    el.querySelector('.ai-none').onclick = () => { for (let i = list.length - 1; i >= 0; i--) if (list[i].pending) list.splice(i, 1); redraw(); };
+  }
+  function aiRow(tr, o, list, redraw) {
+    if (!o.pending) return;
+    tr.classList.add('ai-row');
+    tr.firstElementChild.insertAdjacentHTML('afterbegin', '<span class="ai-tag">AI</span> ');
+    const del = tr.querySelector('.r-del'); del.title = 'ทิ้งข้อเสนอนี้';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ai-take'; ok.textContent = 'ใช้'; ok.title = 'รับข้อเสนอนี้เป็นของงาน';
+    ok.onclick = () => { delete o.pending; redraw(); };
+    del.parentElement.insertBefore(ok, del);
+  }
   // ---- สังเกตหน้างาน: หัวข้อ / สภาพปัจจุบัน / ผลต่อความง่ายในการทำงาน ----
   function observe() {
     const list = editing.observe || (editing.observe = []);
@@ -165,10 +185,12 @@
         tr.innerHTML = `<td><input class="o-item" placeholder="เช่น การวางชิ้นส่วน"></td><td><input class="o-now" placeholder="สภาพที่พบ"></td><td><input class="o-effect" placeholder="ผลกระทบ"></td><td><button class="r-del" type="button">✕</button></td>`;
         [['o-item', 'item'], ['o-now', 'now'], ['o-effect', 'effect']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = o[f] || ''; i.oninput = () => o[f] = i.value; });
         tr.querySelector('.r-del').onclick = () => { list.splice(list.indexOf(o), 1); observe(); };
+        aiRow(tr, o, list, observe);
         tb.appendChild(tr);
       });
     }
     el.querySelector('.add').onclick = () => { list.push({ id: U().uid(), item: '', now: '', effect: '' }); observe(); };
+    aiBulk(el, list, observe);
   }
 
   // ---- เป้าหมายคะแนนความง่าย ก่อน/หลัง รายมิติ ----
@@ -212,6 +234,12 @@
     el.querySelectorAll('tr[data-k]').forEach(tr => {
       const k = tr.dataset.k; const row = tg[k] || (tg[k] = { now: '', goal: '', act: '' });
       [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f !== 'act') srcLine(); }; });
+      if (row.ai) {
+        const { esc } = U();
+        tr.querySelector('.g-act').insertAdjacentHTML('afterend', `<div class="ai-sug"><b>AI</b> ${row.ai.goal ? `<span>เป้า</span> <span class="ai-ty">${esc(row.ai.goal)}</span>` : ''}<small>${esc(row.ai.act || '')}</small><button type="button" class="ai-take">ใช้</button><button type="button" class="linklike ai-drop">ทิ้ง</button></div>`);
+        tr.querySelector('.ai-sug .ai-take').onclick = () => { if (row.ai.goal) row.goal = row.ai.goal; if (row.ai.act) row.act = row.ai.act; delete row.ai; targets(); };
+        tr.querySelector('.ai-drop').onclick = () => { delete row.ai; targets(); };
+      }
     });
     srcLine();
     el.querySelector('.pull').onclick = () => {
@@ -246,10 +274,12 @@
         const se = tr.querySelector('.s-el'); se.value = s.el || ''; se.oninput = () => s.el = se.value;
         const p = tr.querySelector('.s-prio'); p.value = s.prio; p.onchange = () => s.prio = p.value;
         tr.querySelector('.r-del').onclick = () => { list.splice(list.indexOf(s), 1); suggest(); };
+        aiRow(tr, s, list, suggest);
         tb.appendChild(tr);
       });
     }
     el.querySelector('.add').onclick = () => { list.push({ id: U().uid(), cat: 'method', text: '', prio: 'P1' }); suggest(); };
+    aiBulk(el, list, suggest);
   }
   // ผูกกับ Time Study ด้วยรหัสสถานีจากรายการ (ไม่ต้องพิมพ์ชื่อให้ตรง)
   function stationPick(j) {
@@ -393,6 +423,7 @@
 
   // ---- print ----
   function printReport() {
+    const obsOk = (editing.observe || []).filter(o => !o.pending), sugOk = (editing.suggest || []).filter(o => !o.pending);   // ข้อเสนอ AI ที่ยังไม่มีคนรับ ไม่อยู่ในรายงาน
     const { esc, fmt, num } = U(); const j = editing;
     const b = U().totals(j.before), a = U().totals(j.after), has = a.count > 0;
     const saved = b.ct - a.ct, savedPct = b.ct ? (saved / b.ct) * 100 : 0;
@@ -409,9 +440,9 @@
 ${row('รอบเวลา (วิ)', fmt(b.ct), fmt(a.ct))}${row('VA (วิ)', fmt(b.VA), fmt(a.VA))}${row('NNVA (วิ)', fmt(b.NNVA), fmt(a.NNVA))}${row('NVA (วิ)', fmt(b.NVA), fmt(a.NVA))}${row('VA %', fmt(b.vaPct), fmt(a.vaPct))}
 </tbody></table><p><b>${has ? 'ลดรอบเวลา ' + fmt(saved) + ' วิ (' + fmt(savedPct) + '%)' : 'ยังไม่มีข้อมูลหลังปรับปรุง'}</b></p>
 <h2>รายละเอียดขั้นตอน</h2>${elTbl(j.before, 'ก่อนปรับปรุง')}${elTbl(j.after, 'หลังปรับปรุง')}
-<h2>สังเกตหน้างาน</h2>${!(j.observe || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หัวข้อ</th><th>สภาพปัจจุบัน</th><th>ผลต่อความง่าย</th></tr></thead><tbody>${j.observe.map(o => `<tr><td>${esc(o.item)}</td><td>${esc(o.now)}</td><td>${esc(o.effect)}</td></tr>`).join('')}</tbody></table>`}
+<h2>สังเกตหน้างาน</h2>${!obsOk.length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หัวข้อ</th><th>สภาพปัจจุบัน</th><th>ผลต่อความง่าย</th></tr></thead><tbody>${obsOk.map(o => `<tr><td>${esc(o.item)}</td><td>${esc(o.now)}</td><td>${esc(o.effect)}</td></tr>`).join('')}</tbody></table>`}
 <h2>เป้าหมายคะแนนความง่าย</h2>${easeDiff(j).keys.length ? '<p class="warn">⚠ คะแนนที่บันทึกในตารางนี้ไม่ตรงกับ Time Study ล่าสุด — อัปเดตในแอปก่อนใช้รายงาน</p>' : ''}${j.targets && j.targets._src ? `<p class="src">ดึงจาก Time Study ${j.targets._src.n} รอบ · ${esc(U().dateTxt(j.targets._src.at))}</p>` : ''}${!TDIMS.some(([k]) => j.targets && j.targets[k] && (j.targets[k].now || j.targets[k].goal)) ? '<p>—</p>' : `<table class="el"><thead><tr><th>มิติ</th><th>คะแนนที่บันทึก</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => { const r = (j.targets || {})[k] || {}; return `<tr><td>${l}</td><td>${esc(r.now || '—')}</td><td>${esc(r.goal || '—')}</td><td>${esc(r.act || '')}</td></tr>`; }).join('')}</tbody></table>`}
-<h2>ข้อเสนอปรับปรุง (4M1E)</h2>${!(j.suggest || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หมวด</th><th>ECRS</th><th>ข้อเสนอ</th><th>ลำดับ</th></tr></thead><tbody>${j.suggest.slice().sort((x, y) => (x.prio || '').localeCompare(y.prio || '')).map(s => `<tr><td>${esc(catLabel(s.cat))}</td><td>${esc(s.ecrs || '—')}</td><td>${esc(s.text)}${s.el ? `<br><small>ขั้นตอน: ${esc(s.el)}</small>` : ''}</td><td>${esc(s.prio)}</td></tr>`).join('')}</tbody></table>`}
+<h2>ข้อเสนอปรับปรุง (4M1E)</h2>${!sugOk.length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หมวด</th><th>ECRS</th><th>ข้อเสนอ</th><th>ลำดับ</th></tr></thead><tbody>${sugOk.slice().sort((x, y) => (x.prio || '').localeCompare(y.prio || '')).map(s => `<tr><td>${esc(catLabel(s.cat))}</td><td>${esc(s.ecrs || '—')}</td><td>${esc(s.text)}${s.el ? `<br><small>ขั้นตอน: ${esc(s.el)}</small>` : ''}</td><td>${esc(s.prio)}</td></tr>`).join('')}</tbody></table>`}
 <h2>การอบรม (รายเดือน)</h2>${!(j.training || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>เดือน</th><th>คน</th><th>ผู้สอน</th><th>หัวข้อ</th></tr></thead><tbody>${j.training.slice().sort((x, y) => (y.month || '').localeCompare(x.month || '')).map(r => `<tr><td>${esc(r.month)}</td><td style="text-align:right">${fmt(num(r.count))}</td><td>${esc(r.trainer)}</td><td>${esc(r.topic)}</td></tr>`).join('')}</tbody></table><p>รวม ${tr.people} คน · ${tr.months} เดือน</p>`}
 <h2>สรุป</h2><p class="concl" translate="no">${esc(conclusion(j, b, a, has, saved, savedPct, b.NVA - a.NVA))}</p>`);
     win.document.close();

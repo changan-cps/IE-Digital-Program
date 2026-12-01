@@ -543,14 +543,15 @@
     const sm = aiSumGet(); if (!sm || !sm.items.length) return '';
     const { esc } = U(), L = aiSumLangs(), LAB = { th: 'ไทย', zh: '中文', en: 'English' };
     return `<section class="panel dz-aisum-panel"><div class="panelhead"><h2><span class="ai-tag">AI</span> ${esc(t('aiSumTitle'))}</h2><small class="muted">${esc(t('aiSumNote'))}</small></div>
-      <ol class="dz-aisum-list">${sm.items.map((it, i) => `<li data-i="${i}">${L.map(k => `<input class="ais-in" data-k="${k}" value="${esc(it[k] || '')}" aria-label="${esc(LAB[k])} ${i + 1}"${L.length > 1 ? ` placeholder="${esc(LAB[k])}"` : ''}>`).join('')}<button type="button" class="r-del ais-del" aria-label="${esc(t('aiSumDel'))} ${i + 1}">✕</button></li>`).join('')}</ol>
-      <div class="dz-aisum-foot"><label class="ais-use"><input type="checkbox" data-ais-use${sm.use ? ' checked' : ''}> ${esc(t('aiSumUse'))}</label><button type="button" class="linklike" data-ais-clear>${esc(t('aiSumClear'))}</button></div></section>`;
+      <ol class="dz-aisum-list${sm.use ? '' : ' ais-pending'}">${sm.items.map((it, i) => `<li data-i="${i}">${L.map(k => `<input class="ais-in" data-k="${k}" value="${esc(it[k] || '')}" aria-label="${esc(LAB[k])} ${i + 1}"${L.length > 1 ? ` placeholder="${esc(LAB[k])}"` : ''}>`).join('')}<button type="button" class="r-del ais-del" aria-label="${esc(t('aiSumDel'))} ${i + 1}">✕</button></li>`).join('')}</ol>
+      <div class="dz-aisum-foot">${sm.use ? `<span class="ais-on">${esc(t('aiSumUsed'))}</span><button type="button" class="linklike" data-ais-use="0">${esc(t('aiSumUndo'))}</button>`
+        : `<button type="button" class="primary" data-ais-use="1">${esc(t('aiSumAccept'))}</button><span class="muted">${esc(t('aiSumNotUsed'))}</span>`}<button type="button" class="linklike" data-ais-clear>${esc(t('aiSumClear'))}</button></div></section>`;
   }
   function wireAiSum(el) {
     const p = el.querySelector('.dz-aisum-panel'); if (!p) return;
     p.querySelectorAll('.ais-in').forEach(inp => inp.oninput = () => { const sm = aiSumGet(); const i = +inp.closest('li').dataset.i; if (sm && sm.items[i]) { sm.items[i][inp.dataset.k] = inp.value; aiSumSet(sm); } });
     p.querySelectorAll('.ais-del').forEach(b => b.onclick = () => { const sm = aiSumGet(); if (!sm) return; sm.items.splice(+b.closest('li').dataset.i, 1); aiSumSet(sm.items.length ? sm : null); render(el, ctxSaved); });
-    p.querySelector('[data-ais-use]').onchange = e => { const sm = aiSumGet(); if (sm) { sm.use = e.target.checked; aiSumSet(sm); } };
+    p.querySelector('[data-ais-use]').onclick = e => { const sm = aiSumGet(); if (sm) { sm.use = e.currentTarget.dataset.aisUse === '1'; aiSumSet(sm); render(el, ctxSaved); } };
     p.querySelector('[data-ais-clear]').onclick = () => { aiSumSet(null); render(el, ctxSaved); };
   }
   async function aiSummary(btn, ctx, el) {
@@ -567,7 +568,7 @@
       const res = await window.CPS.sheet.call({ action: 'aisummary' }, { facts });
       if (!res.ok) throw new Error(res.error || 'AI');
       if (!(res.items || []).length) throw new Error(t('aiSumEmpty'));
-      aiSumSet({ at: Date.now(), use: true, items: res.items });
+      aiSumSet({ at: Date.now(), use: false, items: res.items });   // ยังไม่ใช้ในสไลด์จนกว่าผู้ใช้กด "ใช้ในไฟล์ PPT"
       render(el, ctx);
       const p = el.querySelector('.dz-aisum-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) { U().toast(t('aiSumFail', e.message), 8000); btn.disabled = false; btn.textContent = label; }
