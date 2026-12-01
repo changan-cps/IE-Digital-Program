@@ -13,7 +13,10 @@
 
   // ---------- periods ----------
   const parseD = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
-  const dt = (d, o) => d.toLocaleDateString(I().locale(), o).replace('Sept', 'Sep');
+  const dt = (d, o, loc) => d.toLocaleDateString(loc || I().locale(), o).replace(/\bSept\b/, 'Sep');
+  // 中/EN: วันที่ทำทั้งแบบจีนและแบบอังกฤษ — บรรทัด English จึงไม่ใช้วันที่แบบจีน
+  const per = f => I().bilingual ? { __bi: 1, zh: f('zh-CN'), en: f('en-GB') } : f();
+  const perMark = f => { const v = per(f); return v && v.__bi ? '\u2063' + v.zh + '\u2064' + v.en + '\u2062' : v; };
   const xtraOpen = () => { try { return localStorage.getItem('cps-ie-dzxtra') === '1'; } catch (e) { return false; } };
   const detOpen = () => { try { return localStorage.getItem('cps-ie-dzdetail') === '1'; } catch (e) { return false; } };
   function buckets(m) {
@@ -22,20 +25,20 @@
       const s = new Date(now); s.setDate(s.getDate() - (s.getDay() + 6) % 7);
       for (let i = 11; i >= 0; i--) {
         const a = new Date(s); a.setDate(a.getDate() - 7 * i); const b = new Date(a); b.setDate(b.getDate() + 7); const e = new Date(b); e.setDate(e.getDate() - 1);
-        out.push({ a, b, label: dt(a, { day: 'numeric', month: 'short' }), long: t('weekOf', dt(a, { day: 'numeric', month: 'short' }) + ' – ' + dt(e, { day: 'numeric', month: 'short', year: 'numeric' })) });
+        out.push({ a, b, label: dt(a, { day: 'numeric', month: 'short' }), long: t('weekOf', per(loc => dt(a, { day: 'numeric', month: 'short' }, loc) + ' – ' + dt(e, { day: 'numeric', month: 'short', year: 'numeric' }, loc))) });
       }
     } else {
       for (let i = 11; i >= 0; i--) {
         const a = new Date(now.getFullYear(), now.getMonth() - i, 1), b = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-        out.push({ a, b, label: dt(a, { month: 'short' }), long: dt(a, { month: 'long', year: 'numeric' }) });
+        out.push({ a, b, label: dt(a, { month: 'short' }), long: perMark(loc => dt(a, { month: 'long', year: 'numeric' }, loc)) });
       }
     }
     return out;
   }
   const idxOf = (bs, s) => { const d = parseD(s); if (!d) return -1; for (let i = 0; i < bs.length; i++) if (d >= bs[i].a && d < bs[i].b) return i; return -1; };
-  const rangeText = B => mode === 'week'
-    ? dt(B[0].a, { day: 'numeric', month: 'short' }) + ' – ' + dt(new Date(Math.min(B[B.length - 1].b - 864e5, Date.now())), { day: 'numeric', month: 'short', year: 'numeric' })
-    : B[0].long + ' – ' + B[B.length - 1].long;
+  const rangeText = B => per(loc => mode === 'week'
+    ? dt(B[0].a, { day: 'numeric', month: 'short' }, loc) + ' – ' + dt(new Date(Math.min(B[B.length - 1].b - 864e5, Date.now())), { day: 'numeric', month: 'short', year: 'numeric' }, loc)
+    : dt(B[0].a, { month: 'long', year: 'numeric' }, loc) + ' – ' + dt(B[B.length - 1].a, { month: 'long', year: 'numeric' }, loc));
 
   // ---------- data per period ----------
   function compute(m) {
@@ -469,7 +472,7 @@
     const sym = t('sym');
     return {
       lang: I().lang, mode, area, levelLabel: t('level_' + (scope.level || 'team')), modeTitle: t(mode === 'week' ? 'weekly' : 'monthly'),
-      rangeText: rangeText(B),
+      rangeText: (rt => rt && rt.__bi ? rt.zh : rt)(rangeText(B)),
       generated: now.toLocaleDateString(I().locale(), { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
       stamp: now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()),
       labels: B.map(b => b.label), red: B.map(b => b.red), cum: cumV,

@@ -168,7 +168,8 @@
     if (z && typeof z === 'object') { const o = {}; Object.keys(z).forEach(k => o[k] = pair(z[k], e[k], sep)); return o; }
     return z === e ? z : typeof sep === 'function' ? sep(z, e) : z + sep + e;
   }
-  const get = (k, a, sep) => lang !== BI ? raw(lang, k, a) : EN_ONLY.includes(k) ? raw('en', k, a) : pair(raw('zh', k, a), raw('en', k, a), sep);
+  const pick = (a, L) => a.map(x => x && x.__bi ? x[L] : x);   // ค่าที่มีทั้ง 中 และ EN (เช่น วันที่) ใช้ตามภาษาของแต่ละบรรทัด
+  const get = (k, a, sep) => lang !== BI ? raw(lang, k, a) : EN_ONLY.includes(k) ? raw('en', k, pick(a, 'en')) : pair(raw('zh', k, pick(a, 'zh')), raw('en', k, pick(a, 'en')), sep);
   const api = {
     LANGS: [...LANGS, [BI, '中 / EN']],
     get lang() { return lang; },
