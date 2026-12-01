@@ -806,3 +806,11 @@ html.bi .dz-neck .linklike{margin-left:14px}
 /* round 33: dashboard extra-analysis band; step 4 detours are secondary inside the red alert */
 .dz-xtra>.dz-grid{margin-top:4px}
 .wf-lead .wf-btnrow button.ghost{background:#fff;border-color:#c0392b;color:#a12a1f}
+/* AI phase 1: translation of user-typed Thai, shown only in 中/EN under the original (original never changed) */
+.ai-tr{display:block;font-size:.82em;line-height:1.35;color:#43627f;font-weight:400;margin-top:2px;white-space:normal}
+.ai-tr b{font-size:10px;font-weight:700;letter-spacing:.02em;color:#00467f;background:#e8f1fb;border-radius:4px;padding:0 4px;margin-right:4px;vertical-align:1px}
+.ai-tr i{font-style:normal;color:var(--muted)}
+@media print{.ai-tr{color:#333}}
+
+.dz-toplist span.ai-tr{display:block;text-align:left}
+.dz-toplist li>span{max-width:min(260px,45vw)}

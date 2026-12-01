@@ -41,7 +41,7 @@
       const r = await call({ action: 'adminauth' });
       if (!r.ok) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', r.error || 'เข้าสู่ระบบไม่สำเร็จ'); return; }
       $('#priv').hidden = false; $('#adm-out').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true; $('#adm-code').value = '';
-      say('#st-adm', 'เข้าสู่ระบบผู้ดูแลแล้ว'); showTeamState(r.teamSet); loadPinStatus();
+      say('#st-adm', 'เข้าสู่ระบบผู้ดูแลแล้ว'); showTeamState(r.teamSet); loadPinStatus(); loadAi();
     } catch (e) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); }
   }
   $('#adm-form').onsubmit = e => { e.preventDefault(); const c = $('#adm-code').value.trim(); if (c) admLogin(c); };
@@ -129,10 +129,46 @@
       const r = await call({ action: 'adminauth' });
       if (!r.ok || !r.sso) return;
       $('#priv').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true;
-      say('#st-adm', 'เข้าสู่ระบบผ่าน CPS Digital Platform แล้ว'); loadPinStatus();
+      say('#st-adm', 'เข้าสู่ระบบผ่าน CPS Digital Platform แล้ว'); loadPinStatus(); loadAi();
       $('#team-state').textContent = 'สถานะ: ใช้การเข้าสู่ระบบของ CPS Digital Platform — ไม่ใช้รหัสทีม';
     } catch (e) { /* ใช้ฟอร์มรหัสผู้ดูแลตามเดิม */ }
   }
+  // 7) AI: เลือกผู้ให้บริการต่อฟีเจอร์ · เพดานงบ · ยอดใช้เดือนนี้ (เห็นเฉพาะผู้ดูแล)
+  const PROV = { gemini: 'Gemini', claude: 'Claude' };
+  const escA = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  let aiInfo = null;
+  function showAi(r) {
+    aiInfo = r;
+    $('#ai-keys').innerHTML = Object.keys(PROV).map(k => `<span class="${r.keys[k] ? 'on' : ''}">${PROV[k]}: ${r.keys[k] ? 'ตั้ง key แล้ว ✓' : 'ยังไม่ได้ตั้ง key'}</span>`).join('');
+    $('#ai-routes').innerHTML = r.features.map(f => `<tr><td>${escA(f.label)}${f.note ? `<small>${escA(f.note)}</small>` : ''}</td><td><select data-ai="${escA(f.key)}"${f.prov.length < 2 ? ' disabled' : ''}>${f.prov.map(p => `<option value="${p}"${r.routes[f.key] === p ? ' selected' : ''}${r.keys[p] ? '' : ' disabled'}>${PROV[p]}${r.keys[p] ? '' : ' (ยังไม่มี key)'}</option>`).join('')}</select></td></tr>`).join('');
+    $('#ai-fb').checked = !!r.fallback; $('#ai-cm').value = r.claudeModel; $('#ai-gm').value = r.geminiModel; $('#ai-cap').value = r.capUsd; $('#ai-daily').value = r.userDaily;
+    const pct = r.capUsd ? Math.min(100, r.spentUsd / r.capUsd * 100) : 0, cls = pct >= 100 ? 'over' : pct >= 80 ? 'near' : '';
+    $('#ai-spend').className = 'ai-spend ' + cls;
+    $('#ai-spend').innerHTML = `ยอดใช้ Claude เดือน ${escA(r.month)}: <b>$${r.spentUsd.toFixed(2)}</b> จากเพดาน $${Number(r.capUsd).toFixed(0)} (${pct.toFixed(0)}%)${pct >= 100 ? ' — ครบเพดานแล้ว ฟีเจอร์ที่ใช้ Claude จะหยุดจนถึงเดือนหน้า' : ''}<div class="bar" role="img" aria-label="ใช้ไป ${pct.toFixed(0)}% ของเพดาน"><i style="width:${pct}%"></i></div>`;
+  }
+  async function loadAi() {
+    say('#st-ai', 'กำลังโหลด…');
+    try { const r = await call({ action: 'aiconfig' }); if (!r.ok) throw new Error(r.error || 'ตอบกลับผิดปกติ'); showAi(r); say('#st-ai', ''); }
+    catch (e) { say('#st-ai', 'โหลดการตั้งค่า AI ไม่สำเร็จ: ' + e.message + ' (ถ้าเพิ่งอัปเดตแอป ต้อง Deploy Apps Script เวอร์ชันใหม่ก่อน)'); }
+  }
+  $('#ai-reload').onclick = loadAi;
+  $('#ai-save').onclick = async () => {
+    const routes = {}; $$('[data-ai]').forEach(sl => { routes[sl.dataset.ai] = sl.value; });
+    const body = { routes, fallback: $('#ai-fb').checked, claudeModel: $('#ai-cm').value.trim(), geminiModel: $('#ai-gm').value.trim(), capUsd: Number($('#ai-cap').value), userDaily: Number($('#ai-daily').value) };
+    if (!(body.capUsd > 0) || !(body.userDaily > 0)) { say('#st-ai', 'เพดานงบและจำนวนครั้งต่อวันต้องมากกว่า 0'); return; }
+    say('#st-ai', 'กำลังบันทึก…');
+    try { const r = await call({ action: 'setaiconfig' }, body); if (!r.ok) throw new Error(r.error || 'ตอบกลับผิดปกติ'); showAi(r); say('#st-ai', 'บันทึกแล้ว — มีผลกับทุกเครื่องทันที'); }
+    catch (e) { say('#st-ai', 'บันทึกไม่สำเร็จ: ' + e.message); }
+  };
+  ['claude', 'gemini'].forEach(p => { $('#ai-test-' + p).onclick = async () => {
+    say('#st-ai', `กำลังทดสอบ ${PROV[p]}…`);
+    try {
+      const r = await call({ action: 'aitest' }, { provider: p });
+      say('#st-ai', r.ok ? `${PROV[p]} ใช้ได้ ✓ (${r.model}, ${(r.ms / 1000).toFixed(1)} วินาที)` : `${PROV[p]} ใช้ไม่ได้: ${r.error || ''}`);
+      if (aiInfo && r.spentUsd != null) { aiInfo.spentUsd = r.spentUsd; showAi(aiInfo); }
+    } catch (e) { say('#st-ai', 'ทดสอบไม่สำเร็จ: ' + e.message); }
+  }; });
+
   if (adminCode()) admLogin(adminCode()); else ssoAdmin();
 
   // 4) ข้อมูลสำรอง

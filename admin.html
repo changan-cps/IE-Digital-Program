@@ -10,7 +10,7 @@
 <title>CPS IE Studio · ผู้ดูแลระบบ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=202612011400">
+<link rel="stylesheet" href="styles.css?v=202612011900">
 <style>
   .adm{max-width:860px;margin:0 auto;padding:18px 16px 40px}
   .adm .panel{padding:16px 18px;margin-bottom:16px}
@@ -22,6 +22,10 @@
   .adm .counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
   .adm .warn{background:#fff6e5;border:1px solid #f0d29a;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a5200}
   .adm .linkbox{word-break:break-all;font-size:12px;background:#f1f5f9;border-radius:8px;padding:8px 10px;margin-top:8px}
+.ai-keys{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.ai-keys span{font-size:13px;padding:3px 10px;border-radius:999px;background:#eef2f6;color:#566a7d}.ai-keys span.on{background:#e4f6ef;color:#12735a}
+  .ai-table{width:100%;border-collapse:collapse;font-size:14px}.ai-table th,.ai-table td{text-align:left;padding:8px 6px;border-bottom:1px solid #e3ecf4;vertical-align:top}.ai-table select{min-width:140px}.ai-table small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .adm label.ai-chk{display:flex;gap:10px;align-items:center;margin-top:12px}.adm label.ai-chk input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px}.ai-grid input{width:100%;margin-top:4px}
+  .ai-spend{margin-top:12px;font-size:14px}.ai-spend .bar{height:8px;border-radius:999px;background:#e3ecf4;overflow:hidden;margin-top:6px;max-width:420px}.ai-spend .bar i{display:block;height:100%;background:#15856b}.ai-spend.near .bar i{background:#4f6478}.ai-spend.over .bar i{background:#c0392b}.ai-spend.over b{color:#b3261e}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.filebtn:focus-within{outline:3px solid #008ff0;outline-offset:2px}</style>
 </head>
 <body>
@@ -102,10 +106,27 @@
     <p id="st-bak" class="muted" role="status"></p>
     <p class="muted">นำเข้า = เพิ่ม/อัปเดตรายการตาม id ขึ้น Sheet (ไม่ลบของเดิม) ทุกเครื่องจะได้รับในการซิงค์รอบถัดไป</p>
   </section>
+
+  <section class="panel" id="ai">
+    <h2>7. AI</h2>
+    <div id="ai-keys" class="ai-keys"></div>
+    <div class="table-scroll"><table class="ai-table"><thead><tr><th>ฟีเจอร์</th><th>ใช้ AI ของ</th></tr></thead><tbody id="ai-routes"></tbody></table></div>
+    <label class="ai-chk"><input id="ai-fb" type="checkbox"> ถ้าเจ้าที่เลือกเรียกไม่ได้หรือใช้งบครบ ให้ใช้อีกเจ้าแทนอัตโนมัติ</label>
+    <div class="ai-grid">
+      <label>รุ่น Claude<input id="ai-cm" type="text" spellcheck="false" autocomplete="off"></label>
+      <label>รุ่น Gemini<input id="ai-gm" type="text" spellcheck="false" autocomplete="off"></label>
+      <label>เพดานงบ Claude ต่อเดือน (USD)<input id="ai-cap" type="number" min="1" step="1"></label>
+      <label>จำนวนครั้งต่อคนต่อวัน<input id="ai-daily" type="number" min="1" step="1"></label>
+    </div>
+    <div id="ai-spend" class="ai-spend"></div>
+    <div class="row"><button id="ai-save" class="primary" type="button">บันทึกการตั้งค่า AI</button><button id="ai-test-claude" class="ghost" type="button">ทดสอบ Claude</button><button id="ai-test-gemini" class="ghost" type="button">ทดสอบ Gemini</button><button id="ai-reload" class="ghost" type="button">โหลดใหม่</button></div>
+    <p id="st-ai" class="muted" role="status"></p>
+    <p class="muted">Key ไม่ใส่ในหน้านี้: ใส่เองที่ Apps Script → Project Settings → Script properties (<code>ANTHROPIC_KEY</code> ของ Claude, <code>GEMINI_KEY</code> ของ Gemini) · ยอดใช้และเพดานงบเห็นเฉพาะในหน้านี้ · ผล AI ในแอปเป็นข้อเสนอให้ผู้ใช้กดรับเองเสมอ · การใช้งานทุกครั้งบันทึกใน sheet <code>ai_log</code> (ไม่เก็บเนื้อหา) · คำแปลเก็บใน sheet <code>ai_tr</code></p>
+  </section>
   </div>
 </div>
 
 <div id="toast" role="status"></div>
-<script src="admin.js?v=202612011400"></script>
+<script src="admin.js?v=202612011900"></script>
 </body>
 </html>
