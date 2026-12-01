@@ -40,7 +40,7 @@ function handle(e, p, body) {
     if (action === 'upsert') return json({ ok: true, row: upsertRow(p.sheet, body) });
     if (action === 'delete') return json({ ok: true, deleted: deleteRow(p.sheet, body.id) });
     if (action === 'bulk')   return json({ ok: true, bulk: bulkWrite(body) });
-    if (action === 'ai')     return json(analyzeFrames(body));
+    if (action === 'ai')     return json(analyzeFrames(body, p));
     if (action === 'models') return json(modelsInfo());
     if (action === 'aisuggest') return json(suggestDraft(body, p));
     if (action === 'aitranslate') return json(aiTranslate_(p, body));
@@ -51,7 +51,7 @@ function handle(e, p, body) {
     if (action === 'setaiconfig') return json(setAiConfig_(body));
     if (action === 'aitest') return json(aiTest_(body));
     if (action === 'transcribe') return json(transcribeAudio(body));
-    if (action === 'aidetail') return json(detailDraft(body));
+    if (action === 'aidetail') return json(detailDraft(body, p));
     if (action === 'setpins') return json(setPins(body));
     if (action === 'pinstatus') return json(pinStatus());
     if (action === 'approve') return json(checkPin(body));
@@ -146,7 +146,7 @@ function bulkWrite(body) {
  * ---------------------------------------------------------------------- */
 var DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
-function analyzeFrames(body) {
+function analyzeFramesGemini_(body) {
   var props = PropertiesService.getScriptProperties();
   var key = props.getProperty('GEMINI_KEY');
   if (!key) return { ok: false, error: 'ยังไม่ได้ตั้ง GEMINI_KEY ใน Script properties' };
@@ -154,26 +154,7 @@ function analyzeFrames(body) {
   var frames = (body && body.frames) || [];
   if (!frames.length) return { ok: false, error: 'ไม่มีเฟรมภาพ' };
 
-  var prompt =
-    'คุณเป็นวิศวกรอุตสาหการ (IE) วิเคราะห์ Time Study จากภาพนิ่งที่ตัดจากวิดีโอการทำงาน 1 คลิป\n' +
-    'ความยาวคลิป ' + body.duration + ' วินาที' + (body.name ? ' ชื่องาน: ' + body.name : '') + '\n' +
-    'แต่ละภาพมีป้ายเวลา (วินาที) นำหน้า เรียงตามลำดับเวลา\n\n' +
-    hints_(body) +
-    'งานของคุณ:\n' +
-    '1) แบ่งงานเป็น element ต่อเนื่องกันตามลำดับเวลา ให้ start/end เป็นวินาที ครอบคลุมทั้งคลิป ไม่ซ้อนกัน\n' +
-    '2) ตั้งชื่อ element เป็นภาษาไทย สั้น กระชับ บอกการกระทำและชิ้นงาน\n' +
-    '3) จำแนก type: VA = เปลี่ยนรูป/ประกอบชิ้นงานโดยตรง, NNVA = จำเป็นแต่ไม่เพิ่มคุณค่า (หยิบ วาง ตรวจ เดินที่เลี่ยงไม่ได้), NVA = สูญเปล่า (รอ ค้นหา เดินเกินจำเป็น ทำซ้ำ)\n' +
-    '4) ให้คะแนนความง่าย 1-5 (1 ยากสุด 5 ง่ายสุด) เฉพาะมิติที่เกิดขึ้นใน element นั้น ไม่เกิดให้ใส่ 0:\n' +
-    '   t หมุนตัว: 180-270 องศา=3, 90-180 องศา=4\n' +
-    '   u ยกแขน: สูงกว่าศีรษะ=1, ศอกสูงกว่าไหล่=2, ศอกใกล้ไหล่=3, ศอกต่ำกว่าไหล่=4, ระหว่างไหล่-เอว=5\n' +
-    '   v ก้มหลัง: 90 องศา=1, 60-90=2, 45-60=3, 30-45=4, 0-30=5\n' +
-    '   w ของหนัก: 3-5 กก.=3, 2-3 กก.=4\n' +
-    '5) สรุป ergo: risk เป็น low/medium/high และ notes เป็นภาษาไทย ระบุท่าทางเสี่ยงที่เห็นพร้อม element ที่เกี่ยวข้อง\n\n' +
-    'ถ้ามองไม่ชัดให้ประมาณอย่างระมัดระวัง ห้ามแต่งรายละเอียดที่ไม่เห็นในภาพ\n' +
-    'ตั้งชื่อ element ตามการกระทำที่เห็นในภาพหรือได้ยินในคำบรรยายเท่านั้น ห้ามเดาเหตุผลหรือสิ่งที่รอ\n' +
-    'ช่วงที่ผู้ปฏิบัติงานยืนรอ ให้ตั้งชื่อว่า "ยืนรอ step ถัดไป" เว้นแต่ภาพหรือคำบรรยายบอกชัดว่ารออะไร (ห้ามสรุปเองว่ารอรถคันถัดไป)\n' +
-    'steps: จำนวนก้าวเดินใน element นั้น นับเฉพาะการเดินเปลี่ยนตำแหน่ง (ยืนหมุนตัวไม่นับ) ไม่ได้เดินใส่ 0 · ถ้าไม่เห็นเท้า ให้ดูการเดินจากลำตัวที่เคลื่อนที่ ฉากหลังที่เลื่อน หรือมุมกล้องที่เปลี่ยน แล้วประมาณจากเวลาที่เดินจริง × 1.8 ก้าวต่อวินาที\n' +
-    'ตอบเป็น JSON เท่านั้น รูปแบบ: {"elements":[{"name":"","start":0,"end":0,"type":"VA","t":0,"u":0,"v":0,"w":0,"steps":0}],"ergo":{"risk":"low","notes":""}}';
+  var prompt = framesPrompt_(body);
 
   var parts = [{ text: prompt }];
   frames.forEach(function (f) {
@@ -352,7 +333,7 @@ function thinkingLevel_(body) {
  * AI คำขอที่ 2 (action=aidetail): ร่างแบบงาน เวลาเครื่อง และมือซ้าย/ขวา ของ element ที่แบ่งไว้แล้ว
  * แยกจากคำขอแรกเพื่อไม่ให้แต่ละคำขอเกินเวลา 6 นาทีของ Apps Script
  * ---------------------------------------------------------------------- */
-function detailDraft(body) {
+function detailDraft(body, p) {
   var frames = (body && body.frames) || [];
   var els = (body && body.elements) || [];
   if (!frames.length || !els.length) return { ok: false, error: 'ไม่มีภาพหรือรายการ element' };
@@ -367,9 +348,15 @@ function detailDraft(body) {
     'ตอบเป็น JSON เท่านั้น รูปแบบ: {"items":[{"i":0,"kind":"manual","mach":0,"lh":{"d":"","s":"O"},"rh":{"d":"","s":"O"}}]}';
   var parts = [];
   frames.forEach(function (f) { parts.push({ text: 't=' + f.t + 's' }); parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.data } }); });
-  var r = geminiText_(prompt, parts);
+  var hand = { type: 'object', additionalProperties: false, required: ['d', 's'], properties: { d: { type: 'string' }, s: { type: 'string', enum: ['O', 'T', 'D', 'H', 'I'] } } };
+  var schema = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false,
+    required: ['i', 'kind', 'mach', 'lh', 'rh'], properties: { i: { type: 'integer' }, kind: { type: 'string', enum: ['manual', 'walk', 'wait', 'auto'] }, mach: { type: 'number' }, lh: hand, rh: hand } } } } };
+  var r = aiRun_('hands', p, prompt, schema, 'medium', {
+    claudeContent: framesContent_(prompt, frames),
+    gemini: function () { return geminiText_(prompt, parts); }
+  });
   if (!r.ok) return r;
-  return { ok: true, model: r.model, items: (r.data && r.data.items) || [] };
+  return { ok: true, provider: r.provider, model: r.model, items: (r.data && r.data.items) || [] };
 }
 
 /* ----------------------------------------------------------------------
@@ -489,8 +476,8 @@ function setTeamCode_(body) {
  * ผล AI ทุกอย่างเป็น "ข้อเสนอ" ให้ผู้ใช้กดรับเอง ระบบไม่บันทึกทับข้อมูลเอง
  * ---------------------------------------------------------------------- */
 var AI_FEATURES = [
-  { key: 'video',      label: 'แบ่ง element จากวิดีโอ (ภาพ)',        prov: ['gemini'],           def: 'gemini', note: 'Claude: ยังไม่เปิด' },
-  { key: 'hands',      label: 'มือซ้าย/ขวาจากวิดีโอ (ภาพ)',          prov: ['gemini'],           def: 'gemini', note: 'Claude: ยังไม่เปิด' },
+  { key: 'video',      label: 'แบ่ง element จากวิดีโอ (ภาพ)',        prov: ['gemini', 'claude'], def: 'gemini', note: 'ส่งภาพนิ่งจากคลิป (ไม่ส่งเสียง)' },
+  { key: 'hands',      label: 'มือซ้าย/ขวาจากวิดีโอ (ภาพ)',          prov: ['gemini', 'claude'], def: 'gemini', note: 'ส่งภาพนิ่งจากคลิป' },
   { key: 'transcribe', label: 'ถอดเสียงพูดในคลิป',                  prov: ['gemini'],           def: 'gemini', note: 'Claude ยังรับไฟล์เสียงไม่ได้' },
   { key: 'classify',   label: 'เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน', prov: ['gemini', 'claude'], def: 'claude' },
   { key: 'kaizen',     label: 'ร่างข้อสังเกตและข้อเสนอ Kaizen (4M1E + ECRS)', prov: ['gemini', 'claude'], def: 'gemini' },
@@ -563,7 +550,7 @@ function claudeJson_(prompt, schema, effort, cfg) {
   if (!key) return { ok: false, code: 'NO_KEY', error: 'ยังไม่ได้ตั้ง ANTHROPIC_KEY ใน Script properties' };
   if (aiSpend_() >= cfg.capUsd) return { ok: false, code: 'AI_BUDGET', error: 'งบ AI (Claude) ของเดือนนี้หมดแล้ว — แจ้งผู้ดูแลระบบ' };
   var model = cfg.claudeModel, useFb = CLAUDE_FALLBACK_OK.indexOf(model) > -1;
-  var body = { model: model, max_tokens: 16000, messages: [{ role: 'user', content: prompt }],
+  var body = { model: model, max_tokens: 16000, messages: [{ role: 'user', content: prompt }],   // prompt = ข้อความ หรือรายการ block (ข้อความ + ภาพ)
     output_config: { effort: effort || 'medium', format: { type: 'json_schema', schema: schema } } };
   var send = function (fb) {
     var headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' }, b = JSON.parse(JSON.stringify(body));
@@ -595,7 +582,8 @@ function claudeFail_(code, text) {
   return { ok: false, error: 'Claude HTTP ' + code + ': ' + msg };
 }
 // ส่งงานไปผู้ให้บริการที่เลือกไว้สำหรับฟีเจอร์นี้ · ถ้าเรียกไม่ได้และเปิด "ใช้อีกเจ้าแทน" ไว้ → ลองอีกเจ้า
-function aiRun_(feature, p, prompt, schema, effort) {
+function aiRun_(feature, p, prompt, schema, effort, opt) {
+  opt = opt || {};
   var cfg = aiConfig_(), user = aiUser_(p), keys = aiKeys_();
   var f = AI_FEATURES.filter(function (x) { return x.key === feature; })[0];
   var deny = aiUseOk_(user, cfg); if (deny) return deny;
@@ -603,8 +591,8 @@ function aiRun_(feature, p, prompt, schema, effort) {
   if (cfg.fallback) f.prov.forEach(function (x) { if (order.indexOf(x) < 0 && keys[x]) order.push(x); });
   var r = null;
   for (var i = 0; i < order.length; i++) {
-    if (order[i] === 'claude') r = claudeJson_(prompt, schema, effort, cfg);
-    else { r = geminiText_(prompt); r.provider = 'gemini'; }
+    if (order[i] === 'claude') r = claudeJson_(opt.claudeContent || prompt, schema, effort, cfg);
+    else { r = opt.gemini ? opt.gemini() : geminiText_(prompt); r.provider = 'gemini'; }
     aiLog_(user, feature, r);
     if (r.ok || r.code === 'AI_REFUSED') break;
   }
@@ -757,4 +745,51 @@ function aiOisCheck_(p, body) {
   var items = ((r.data && r.data.items) || []).filter(function (x) { return x && kinds[x.kind] && x.text && x.i >= -1 && x.i < steps.length; }).slice(0, 8)
     .map(function (x) { return { kind: x.kind, i: x.i, text: String(x.text).slice(0, 300) }; });
   return { ok: true, provider: r.provider, model: r.model, items: items };
+}
+
+/* ---------- วิดีโอ → element (action=ai) และมือซ้าย/ขวา (action=aidetail): Gemini หรือ Claude ตามหน้าหลังบ้าน ----------
+ * ส่งเฉพาะภาพนิ่งที่ตัดจากคลิปพร้อมป้ายเวลา (Claude ไม่รับเสียง — คำพูดที่ถอดแล้วส่งเป็นข้อความได้) */
+function framesPrompt_(body) {
+  return (
+    'คุณเป็นวิศวกรอุตสาหการ (IE) วิเคราะห์ Time Study จากภาพนิ่งที่ตัดจากวิดีโอการทำงาน 1 คลิป\n' +
+    'ความยาวคลิป ' + body.duration + ' วินาที' + (body.name ? ' ชื่องาน: ' + body.name : '') + '\n' +
+    'แต่ละภาพมีป้ายเวลา (วินาที) นำหน้า เรียงตามลำดับเวลา\n\n' +
+    hints_(body) +
+    'งานของคุณ:\n' +
+    '1) แบ่งงานเป็น element ต่อเนื่องกันตามลำดับเวลา ให้ start/end เป็นวินาที ครอบคลุมทั้งคลิป ไม่ซ้อนกัน\n' +
+    '2) ตั้งชื่อ element เป็นภาษาไทย สั้น กระชับ บอกการกระทำและชิ้นงาน\n' +
+    '3) จำแนก type: VA = เปลี่ยนรูป/ประกอบชิ้นงานโดยตรง, NNVA = จำเป็นแต่ไม่เพิ่มคุณค่า (หยิบ วาง ตรวจ เดินที่เลี่ยงไม่ได้), NVA = สูญเปล่า (รอ ค้นหา เดินเกินจำเป็น ทำซ้ำ)\n' +
+    '4) ให้คะแนนความง่าย 1-5 (1 ยากสุด 5 ง่ายสุด) เฉพาะมิติที่เกิดขึ้นใน element นั้น ไม่เกิดให้ใส่ 0:\n' +
+    '   t หมุนตัว: 180-270 องศา=3, 90-180 องศา=4\n' +
+    '   u ยกแขน: สูงกว่าศีรษะ=1, ศอกสูงกว่าไหล่=2, ศอกใกล้ไหล่=3, ศอกต่ำกว่าไหล่=4, ระหว่างไหล่-เอว=5\n' +
+    '   v ก้มหลัง: 90 องศา=1, 60-90=2, 45-60=3, 30-45=4, 0-30=5\n' +
+    '   w ของหนัก: 3-5 กก.=3, 2-3 กก.=4\n' +
+    '5) สรุป ergo: risk เป็น low/medium/high และ notes เป็นภาษาไทย ระบุท่าทางเสี่ยงที่เห็นพร้อม element ที่เกี่ยวข้อง\n\n' +
+    'ถ้ามองไม่ชัดให้ประมาณอย่างระมัดระวัง ห้ามแต่งรายละเอียดที่ไม่เห็นในภาพ\n' +
+    'ตั้งชื่อ element ตามการกระทำที่เห็นในภาพหรือได้ยินในคำบรรยายเท่านั้น ห้ามเดาเหตุผลหรือสิ่งที่รอ\n' +
+    'ช่วงที่ผู้ปฏิบัติงานยืนรอ ให้ตั้งชื่อว่า "ยืนรอ step ถัดไป" เว้นแต่ภาพหรือคำบรรยายบอกชัดว่ารออะไร (ห้ามสรุปเองว่ารอรถคันถัดไป)\n' +
+    'steps: จำนวนก้าวเดินใน element นั้น นับเฉพาะการเดินเปลี่ยนตำแหน่ง (ยืนหมุนตัวไม่นับ) ไม่ได้เดินใส่ 0 · ถ้าไม่เห็นเท้า ให้ดูการเดินจากลำตัวที่เคลื่อนที่ ฉากหลังที่เลื่อน หรือมุมกล้องที่เปลี่ยน แล้วประมาณจากเวลาที่เดินจริง × 1.8 ก้าวต่อวินาที\n' +
+    'ตอบเป็น JSON เท่านั้น รูปแบบ: {"elements":[{"name":"","start":0,"end":0,"type":"VA","t":0,"u":0,"v":0,"w":0,"steps":0}],"ergo":{"risk":"low","notes":""}}');
+}
+
+function framesContent_(text, frames) {
+  var out = [{ type: 'text', text: text }];
+  frames.forEach(function (f) { out.push({ type: 'text', text: 't=' + f.t + 's' }); out.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.data } }); });
+  return out;
+}
+function analyzeFrames(body, p) {
+  var frames = (body && body.frames) || [];
+  if (!frames.length) return { ok: false, error: 'ไม่มีเฟรมภาพ' };
+  var n = { type: 'integer' }, str = { type: 'string' };
+  var schema = { type: 'object', additionalProperties: false, required: ['elements', 'ergo'], properties: {
+    elements: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'start', 'end', 'type', 't', 'u', 'v', 'w', 'steps'],
+      properties: { name: str, start: { type: 'number' }, end: { type: 'number' }, type: { type: 'string', enum: ['VA', 'NNVA', 'NVA'] }, t: n, u: n, v: n, w: n, steps: n } } },
+    ergo: { type: 'object', additionalProperties: false, required: ['risk', 'notes'], properties: { risk: { type: 'string', enum: ['low', 'medium', 'high'] }, notes: str } } } };
+  var r = aiRun_('video', p, null, schema, 'medium', {
+    claudeContent: framesContent_(framesPrompt_(body), frames),
+    gemini: function () { var g = analyzeFramesGemini_(body); return g.ok ? { ok: true, model: g.model, data: { elements: g.elements, ergo: g.ergo } } : g; }
+  });
+  if (!r.ok) return r;
+  var d = r.data || {};
+  return { ok: true, provider: r.provider, model: r.model, elements: d.elements || [], ergo: d.ergo || null };
 }
