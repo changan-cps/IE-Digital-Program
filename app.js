@@ -518,9 +518,11 @@
         <dt>การอนุมัติ OIS</dt><dd>ส่งแล้วอนุมัติตามลำดับ Flow 1 → 5 ด้วย PIN ของแต่ละฝ่าย · ฝ่ายที่กำลังพิจารณาส่งกลับแก้ไขได้ (ล้างการอนุมัติทั้งหมด) · ดูงานที่รอฝ่ายคุณได้ที่หน้าสมดุลสถานี</dd>
         <dt>Before</dt><dd>รอบที่ CT สูงสุดของ Time Study สถานีนั้น (ถ้าไม่ได้แก้เอง) · ตรึงไว้ตอนส่ง OIS — รอบใหม่หลังส่งไม่เปลี่ยน Before</dd>
         <dt>กฎผู้อนุมัติ</dt><dd>หนึ่งคนอนุมัติได้ฝ่ายเดียว · ถ้าสร้าง OIS ฉบับใหม่ การอนุมัติก่อนหน้าต้องทำใหม่</dd>
+        <dt>↺ ต้องอนุมัติใหม่</dt><dd>ฝ่ายนี้เคยอนุมัติฉบับก่อน แต่มี OIS ฉบับใหม่ (เช่น R2) จึงต้องอนุมัติใหม่ตามลำดับ · ✓ = อนุมัติแล้ว · ○ = ถึงตา</dd>
+        <dt>สีสถานะ</dt><dd>แดง = เกิน TAKT/ค่าผิด/ทำต่อไม่ได้ · ส้ม = รออนุมัติหรือข้อมูลไม่ตรงล่าสุด · เทาเข้ม = ใกล้เพดาน · ฟ้า = ข้อเสนอ (รวมผลจาก AI) หรือถึงตาคุณ · เขียว = ผ่าน</dd>
         <dt>เพดานภาระ</dt><dd>ภาระสูงสุดที่ยอมให้แต่ละสถานีตอนเกลี่ยงาน (% ของ TAKT เช่น 90%) เผื่อไว้ไม่ให้ชน TAKT</dd>
         <dt>คะแนนความง่าย</dt><dd>1 = ยากสุด, 5 = ง่ายสุด · ≤ 3 = จุดต้องปรับปรุง</dd></dl>
-        <p><b>AI</b> ช่วยร่าง element และข้อเสนอให้ แล้วคนตรวจแก้ — ถ้าปุ่ม AI แจ้งว่ายังไม่พร้อม ให้ติดต่อผู้ดูแลระบบ</p>
+        <p><b>AI</b> ช่วยร่าง element และข้อเสนอให้เป็นแถวหรือกล่องสีฟ้า — ต้องกด “ใช้” ก่อนจึงเป็นข้อมูลของงาน · ถ้าปุ่ม AI แจ้งว่ายังไม่พร้อม ให้ติดต่อผู้ดูแลระบบ</p>
         <div class="dlg-actions"><button type="button" class="primary" data-close>ปิด</button></div></div>`;
       document.body.appendChild(d);
       d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
@@ -793,7 +795,7 @@
     const FL = (window.CPSWorkflow && window.CPSWorkflow.FLOWS) || [], f = FL[av.firstPending];
     let lab = approvalText(av); if (opt && opt.dept && f) lab = lab.replace(/^(รอ Flow \d+)/, '$1 · ' + f.name.split('·').pop().trim());
     const tip = av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '';
-    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${approvalDots(w)}</span>`;
+    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${approvalDots(w)}${av.redo ? `<span class="ap-redo-t">↺ ต้องอนุมัติใหม่ ${av.redo}</span>` : ''}</span>`;
   }
   // สถานะของสถานีชุดเดียวทั้งแอป (ชิปในตาราง · การ์ดสรุป · แดชบอร์ด)
   function statusOf(r) {

@@ -851,3 +851,7 @@ tr.ai-row .ai-take,#an-target .ai-sug .ai-take{min-height:32px;padding:2px 12px;
 .ai-k{background:#e8f1fb;color:#0b4f8a}
 .ai-sug small{font-size:12px}
 .ai-tag,.ai-sug>b,.ai-sug-bar b,.ai-tr b{font-size:11px}
+/* round 35: ↺ explained on the chip; KPI says why approved is 0; top-job titles left-aligned */
+.ap-chip .ap-redo-t{font-weight:600;white-space:nowrap}
+.dz-leg.dz-redo{display:block;color:#8a4b00;margin-top:4px}
+.dz-toplist b>span[translate="no"]{display:inline;text-align:left}

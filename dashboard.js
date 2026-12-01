@@ -229,9 +229,10 @@
         ${kpi(I().tn('r_ctLatest', mode), iCt >= 0 ? fmt(avg(B[iCt])) : '—', t('sec'), iCt >= 0 ? (same && same.n ? delta(same.cur, same.prev, ' ' + s, true) : esc(B[iCt].long)) : esc(t('noStudy')),
             '', iCt >= 0 ? [B[iCt].long, t('fromN', B[iCt].st.length), same && same.n ? t('sameSt', same.n) : same ? t('noSame') : ''].filter(Boolean).join('\n') : '')}
         ${(() => { const rest = Math.max(0, totRed - redOk - redPend), okV = redOk > 0.05;
+          const nRedo = P.kaizen.filter(k => (D().savingStatus(k.j) || {}).redo).length;   // งานที่ต้องอนุมัติใหม่เพราะ OIS ฉบับใหม่
           const leg = (c, k, v) => { const [dot, big] = c.split(' '); return `<small class="dz-leg${big ? ' ' + big : ''}"><i class="${dot}"></i>${esc(t(k))} ${fmt(v)} ${esc(s)}</small>`; };
           const sub = nJob ? `<b class="dz-meter" role="img" aria-label="${esc(t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)))}"><i class="ok" style="flex:${redOk}"></i><i class="pend" style="flex:${redPend}"></i><i class="ns" style="flex:${rest}"></i></b>` +
-            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) + leg('ns', 'lgNs', rest) : esc(t('noJobs'));
+            leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) + leg('ns', 'lgNs', rest) + (nRedo ? `<small class="dz-leg dz-redo">↺ ${esc(t('redoN', nRedo))}</small>` : '') : esc(t('noJobs'));
           const tip = nJob ? [okV ? '' : t('noneOk'), t('redAll', fmt(totRed), nJob)].filter(Boolean).join('\n') : '';
           return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0', s, sub, okV ? '#15856b' : '', tip); })()}
         ${kpi(I().tn('r_vaAvg'), sumT.ct ? fmt(sumT.VA / sumT.ct * 100) : '—', '%', sumT.ct ? esc(t('r_vaSub')) : '')}
