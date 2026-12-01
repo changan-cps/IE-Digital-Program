@@ -14,6 +14,7 @@
   // ---------- periods ----------
   const parseD = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
   const dt = (d, o) => d.toLocaleDateString(I().locale(), o).replace('Sept', 'Sep');
+  const xtraOpen = () => { try { return localStorage.getItem('cps-ie-dzxtra') === '1'; } catch (e) { return false; } };
   const detOpen = () => { try { return localStorage.getItem('cps-ie-dzdetail') === '1'; } catch (e) { return false; } };
   function buckets(m) {
     const out = [], now = new Date(); now.setHours(0, 0, 0, 0);
@@ -235,21 +236,24 @@
       <h2 class="dz-band">${esc(t('bandTrend'))}</h2>
       <section class="panel"><div class="panelhead"><h2>${esc(t('redTitle', mode))}</h2><small class="muted">${esc(t('redNoteB', mode))} · ${esc(t('redZero'))}</small></div><div class="dz-body" data-chart="red"></div></section>
       <div class="dz-grid">
-        <section class="panel"><div class="panelhead"><h2>${esc(t('ctTitle'))}</h2><small class="muted">${esc(t('ctNote'))}</small></div><div class="dz-body" data-chart="ct"></div></section>
         <section class="panel"><div class="panelhead"><h2>${esc(t('lbrTitle', mode))}</h2><small class="muted" title="${esc(t('lbrHelp', mode))}">${esc(t('lbrNote', mode))}</small></div><div class="dz-body" data-chart="lbr"></div></section>
-        <section class="panel"><div class="panelhead"><h2>${esc(t('handsTitle'))}</h2><small class="muted">${esc(t('handsNote', n, mode))}</small></div><div class="dz-body" data-chart="hands"></div></section>
         <section class="panel"><div class="panelhead"><h2>${esc(t('topTitle'))}</h2><small class="muted">${esc(t('topNote', nJob))}</small></div><div class="dz-body dz-top">${topList(P.kaizen)}</div></section>
       </div>
+      <details class="dz-detail dz-xtra"${xtraOpen() ? ' open' : ''}><summary class="dz-band">${esc(t('bandMore'))}</summary><div class="dz-grid">
+        <section class="panel"><div class="panelhead"><h2>${esc(t('ctTitle'))}</h2><small class="muted">${esc(t('ctNote'))}</small></div><div class="dz-body" data-chart="ct"></div></section>
+        <section class="panel"><div class="panelhead"><h2>${esc(t('handsTitle'))}</h2><small class="muted">${esc(t('handsNote', n, mode))}</small></div><div class="dz-body" data-chart="hands"></div></section>
+      </div></details>
       <details class="dz-detail"${detOpen() ? ' open' : ''}><summary class="dz-band">${esc(t('bandDetail'))}</summary>
       ${lb.lines.length ? swctPanel(lb) : ''}
-      ${lineBalanceTable(lb)}</details>
+      ${lb.lines.length > 1 ? lineBalanceTable(lb) : ''}</details>
       ${D().canEdit() ? `<div class="dash-links">
         <button class="bigbtn" data-go="timestudy"><b>${esc(t('goTs'))}</b><span>${esc(t('goTsSub'))}</span></button>
         <button class="bigbtn" data-go="analysis"><b>${esc(t('goAn'))}</b><span>${esc(t('goAnSub'))}</span></button>
       </div>` : ''}
       <details class="dz-more"><summary>${esc(t('recent'))}</summary>${recent(P.studies, P.jobs)}</details>`;
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => window.CPS.showTab(b.dataset.go));
-    { const dt = el.querySelector('.dz-detail'); if (dt) dt.ontoggle = () => { try { localStorage.setItem('cps-ie-dzdetail', dt.open ? '1' : '0'); } catch (e) {} }; }
+    { const xt = el.querySelector('.dz-xtra'); if (xt) xt.ontoggle = () => { try { localStorage.setItem('cps-ie-dzxtra', xt.open ? '1' : '0'); } catch (e) {} if (xt.open) drawCharts(el, B); }; }
+    { const dt = el.querySelector('.dz-detail:not(.dz-xtra)'); if (dt) dt.ontoggle = () => { try { localStorage.setItem('cps-ie-dzdetail', dt.open ? '1' : '0'); } catch (e) {} }; }
     el.querySelector('[data-ppt]').onclick = e => downloadPpt(e.currentTarget, ctx);
     el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; try { localStorage.setItem(PKEY, mode); } catch (e) {} render(el, ctx); });
     el.querySelectorAll('[data-sw]').forEach(sl => sl.onchange = () => { if (sl.dataset.sw === 'line') swSel = sl.value; else swPick = sl.value; saveSw(); render(el, ctx); });
@@ -385,12 +389,12 @@
     if (!x || !x.r) body = `<div class="blank">${esc(t('swctNoRounds'))}</div>`;
     else {
       const F = swctFacts(x), span = ([k, v], cls) => `<span${cls ? ` class="${cls}"` : ''}>${esc(k)}${v ? ` <b>${esc(v)}</b>` : ''}</span>`;
-      body = `<div class="swct-sum">${F.a.map(p => span(p)).join('')}${F.over ? `<span class="swct-over">${esc(F.over)}</span>` : ''}</div>` +
-        window.CPSLine.strip(x.st, x.op) +
+      body = (F.over ? `<div class="swct-sum"><span class="swct-over">${esc(F.over)}</span></div>` : '') +
+        window.CPSLine.strip(x.st, x.op, F.a.map(p => span(p)).join('')) +
         (x.missing.length ? `<p class="muted">${esc(t('swctMissing', x.missing.join(', ')))}</p>` : '') + `<details class="dz-swct-more"><summary>${esc(t('swctShow'))}</summary><div class="swct-scroll">${x.r.svg}</div></details>`;
     }
     return `<section class="panel" id="dz-swct"><div class="panelhead"><h2>${esc(t('swctTitle'))}</h2><div class="dz-swct-ctl">
-      <label>${esc(t('swctLine'))} <select data-sw="line">${lb.lines.map(l => `<option value="${esc(lineKey(l))}"${l === cur ? ' selected' : ''}>${esc(areaOf(l))} · ${esc(l.model)} / ${esc(l.sub)} · LBR ${fmt(l.lbr)}%</option>`).join('')}</select></label>
+      <label>${esc(t('swctLine'))} <select data-sw="line">${lb.lines.map(l => `<option value="${esc(lineKey(l))}"${l === cur ? ' selected' : ''}>${esc(areaOf(l))} · ${esc(l.model)} / ${esc(l.sub)}</option>`).join('')}</select></label>
       <label>${esc(t('swctRound'))} <select data-sw="pick"><option value="official"${swPick === 'official' ? ' selected' : ''}>${esc(t('pickOfficial'))}</option><option value="latest"${swPick === 'latest' ? ' selected' : ''}>${esc(t('pickLatest'))}</option><option value="max"${swPick === 'max' ? ' selected' : ''}>${esc(t('pickMax'))}</option></select></label>
       </div></div><div class="dz-body">${body}<p class="muted dz-swnote">${esc(t('swctNote'))}</p></div></section>`;
   }

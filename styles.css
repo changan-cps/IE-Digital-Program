@@ -803,3 +803,6 @@ html.bi .dz-neck .linklike{margin-left:14px}
 .g-src div.g-warn .g-from{margin:6px 0 0;color:#5b4a2a;font-size:13px}
 #an-target .g-ts{color:var(--muted)}
 .wf-bad{color:#b3261e;font-weight:600}
+/* round 33: dashboard extra-analysis band; step 4 detours are secondary inside the red alert */
+.dz-xtra>.dz-grid{margin-top:4px}
+.wf-lead .wf-btnrow button.ghost{background:#fff;border-color:#c0392b;color:#a12a1f}
