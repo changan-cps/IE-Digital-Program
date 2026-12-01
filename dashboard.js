@@ -218,6 +218,7 @@
     el.innerHTML = `
       <div class="page-head dz-head"><div class="dz-id"><h1>${esc(title)}</h1><p class="muted dz-meta"><b>${esc(levelLabel)}</b>${subT ? ' · ' + esc(subT) : ''} · ${esc(t('range', n, mode, rangeText(B)))}</p></div>
         <div class="dz-actions">
+          ${window.CPS.sheet.configured() ? `<button class="dz-ppt dz-aisum" data-aisum type="button" title="${esc(t('aiSumTip'))}">${esc(t('aiSum'))}</button>` : ''}
           <button class="dz-ppt" data-ppt title="${esc(t('pptTip'))}">${esc(t('ppt'))}</button>
           <div class="dz-tabs" role="tablist">${[['week', t('weekly')], ['month', t('monthly')]].map(([k, x]) => `<button role="tab" data-mode="${k}" class="${mode === k ? 'active' : ''}" aria-selected="${mode === k}">${esc(x)}</button>`).join('')}</div>
         </div></div>
@@ -236,6 +237,7 @@
         ${kpi(I().tn('r_vaAvg'), sumT.ct ? fmt(sumT.VA / sumT.ct * 100) : '—', '%', sumT.ct ? esc(t('r_vaSub')) : '')}
       </div>
       <p class="muted dz-sub">Time Study <b>${nSt}</b> ${esc(t('items'))} (${esc(t('latestData', mode, iCt >= 0 ? B[iCt].st.length : 0))}) · ${esc(t('trained'))} <b>${trained}</b> ${esc(t('people'))}</p>
+      ${aiSumHtml()}
       <h2 class="dz-band">${esc(t('bandTrend'))}</h2>
       <section class="panel"><div class="panelhead"><h2>${esc(t('redTitle', mode))}</h2><small class="muted">${esc(t('redNoteB', mode))} · ${esc(t('redZero'))}</small></div><div class="dz-body" data-chart="red"></div></section>
       <div class="dz-grid">
@@ -258,6 +260,8 @@
     { const xt = el.querySelector('.dz-xtra'); if (xt) xt.ontoggle = () => { try { localStorage.setItem('cps-ie-dzxtra', xt.open ? '1' : '0'); } catch (e) {} if (xt.open) drawCharts(el, B); }; }
     { const dt = el.querySelector('.dz-detail:not(.dz-xtra)'); if (dt) dt.ontoggle = () => { try { localStorage.setItem('cps-ie-dzdetail', dt.open ? '1' : '0'); } catch (e) {} }; }
     el.querySelector('[data-ppt]').onclick = e => downloadPpt(e.currentTarget, ctx);
+    { const ab = el.querySelector('[data-aisum]'); if (ab) ab.onclick = e => aiSummary(e.currentTarget, ctx, el); }
+    wireAiSum(el, ctx);
     el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; try { localStorage.setItem(PKEY, mode); } catch (e) {} render(el, ctx); });
     el.querySelectorAll('[data-sw]').forEach(sl => sl.onchange = () => { if (sl.dataset.sw === 'line') swSel = sl.value; else swPick = sl.value; saveSw(); render(el, ctx); });
         el.querySelector('[data-goto]')?.addEventListener('click', () => window.CPS.showTab('stations'));
@@ -514,6 +518,7 @@
       if (!window.JSZip) await loadScript(JSZIP_CDN);
       btn.textContent = t('pptStep2');
       let R = reportData(ctx);
+      { const sm = aiSumGet(); if (sm && sm.use && sm.items.length) R.insights = sm.items.map(it => aiSumLangs().map(k => it[k]).filter(Boolean).join('\n')).filter(Boolean); }
       R.swct = await swctReport(ctx.lineBalance());
       R = biDeep(R);
       const pptx = window.CPSPptReport.build(window.PptxGenJS, R, new URL('ppt/', location.href).href);
@@ -526,6 +531,47 @@
     finally { btn.disabled = false; btn.textContent = label; }
   }
   window.__cpsReportData = () => reportData(ctxSaved);   // ใช้ทดสอบ
+
+  // ---------- สรุปโดย AI สำหรับสไลด์ "ประเด็นสำคัญ": แก้ได้ เก็บเฉพาะในแท็บนี้ (sessionStorage) ไม่บันทึกลง Sheet ----------
+  const AIS_KEY = 'cps-ie-aisum';
+  const aiSumId = () => { const sc = D().scope || {}; return [sc.level, sc.workshop, sc.group, sc.team, mode].join('|'); };
+  const aiSumLangs = () => I().bilingual ? ['zh', 'en'] : [I().lang === 'en' ? 'en' : I().lang === 'zh' ? 'zh' : 'th'];
+  function aiSumAll() { try { return JSON.parse(sessionStorage.getItem(AIS_KEY)) || {}; } catch (e) { return {}; } }
+  function aiSumGet() { return aiSumAll()[aiSumId()] || null; }
+  function aiSumSet(v) { const a = aiSumAll(); if (v) a[aiSumId()] = v; else delete a[aiSumId()]; try { sessionStorage.setItem(AIS_KEY, JSON.stringify(a)); } catch (e) {} }
+  function aiSumHtml() {
+    const sm = aiSumGet(); if (!sm || !sm.items.length) return '';
+    const { esc } = U(), L = aiSumLangs(), LAB = { th: 'ไทย', zh: '中文', en: 'English' };
+    return `<section class="panel dz-aisum-panel"><div class="panelhead"><h2><span class="ai-tag">AI</span> ${esc(t('aiSumTitle'))}</h2><small class="muted">${esc(t('aiSumNote'))}</small></div>
+      <ol class="dz-aisum-list">${sm.items.map((it, i) => `<li data-i="${i}">${L.map(k => `<input class="ais-in" data-k="${k}" value="${esc(it[k] || '')}" aria-label="${esc(LAB[k])} ${i + 1}"${L.length > 1 ? ` placeholder="${esc(LAB[k])}"` : ''}>`).join('')}<button type="button" class="r-del ais-del" aria-label="${esc(t('aiSumDel'))} ${i + 1}">✕</button></li>`).join('')}</ol>
+      <div class="dz-aisum-foot"><label class="ais-use"><input type="checkbox" data-ais-use${sm.use ? ' checked' : ''}> ${esc(t('aiSumUse'))}</label><button type="button" class="linklike" data-ais-clear>${esc(t('aiSumClear'))}</button></div></section>`;
+  }
+  function wireAiSum(el) {
+    const p = el.querySelector('.dz-aisum-panel'); if (!p) return;
+    p.querySelectorAll('.ais-in').forEach(inp => inp.oninput = () => { const sm = aiSumGet(); const i = +inp.closest('li').dataset.i; if (sm && sm.items[i]) { sm.items[i][inp.dataset.k] = inp.value; aiSumSet(sm); } });
+    p.querySelectorAll('.ais-del').forEach(b => b.onclick = () => { const sm = aiSumGet(); if (!sm) return; sm.items.splice(+b.closest('li').dataset.i, 1); aiSumSet(sm.items.length ? sm : null); render(el, ctxSaved); });
+    p.querySelector('[data-ais-use]').onchange = e => { const sm = aiSumGet(); if (sm) { sm.use = e.target.checked; aiSumSet(sm); } };
+    p.querySelector('[data-ais-clear]').onclick = () => { aiSumSet(null); render(el, ctxSaved); };
+  }
+  async function aiSummary(btn, ctx, el) {
+    const R = reportData(ctx), num = v => v == null || !isFinite(v) ? null : Math.round(v * 10) / 10;
+    const loadOf = r => { const j = U().num(r.jph); return j ? D().ctOf(r) / (3600 / j) * 100 : 0; };
+    const over = D().listStations().filter(r => loadOf(r) > 100).sort((a, b) => loadOf(b) - loadOf(a)).slice(0, 6).map(r => ({ station: r.station, load_pct: num(loadOf(r)) }));
+    const facts = { mode, area: R.area, periods: R.labels.length, studies: R.nStudy, ct_latest: num(R.ctLast), totRed: num(R.totRed), jobs: R.nJob, avgPct: num(R.avgPct),
+      redOk: num(R.kpis && 0), lbr: R.lines.length ? num(R.lbrNow) : null, lines: R.lines.slice(0, 6).map(l => ({ line: l.model, lbr: num(l.lbr), neck: l.neck })),
+      overTakt: over, vaPct: num(R.vaPct), holdPct: R.hands.els ? num(R.hands.holdPct) : null, waitPct: R.hands.els ? num(R.hands.waitPct) : null,
+      top: R.top.slice(0, 5).map(k => ({ job: k.name, red_sec: num(k.red), pct: num(k.pct) })) };
+    const P = compute(mode); facts.redOk = num(P.B.reduce((a, b) => a + (b.redOk || 0), 0)); facts.redPend = num(P.B.reduce((a, b) => a + (b.redPend || 0), 0));
+    const label = btn.textContent; btn.disabled = true; btn.textContent = t('aiSumBusy');
+    try {
+      const res = await window.CPS.sheet.call({ action: 'aisummary' }, { facts });
+      if (!res.ok) throw new Error(res.error || 'AI');
+      if (!(res.items || []).length) throw new Error(t('aiSumEmpty'));
+      aiSumSet({ at: Date.now(), use: true, items: res.items });
+      render(el, ctx);
+      const p = el.querySelector('.dz-aisum-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) { U().toast(t('aiSumFail', e.message), 8000); btn.disabled = false; btn.textContent = label; }
+  }
 
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const el = document.getElementById('tab-dashboard'); if (el && !el.hidden && ctxSaved && el.querySelector('.dz-body')) render(el, ctxSaved); }, 200); });
   window.CPSDashboard = { render };

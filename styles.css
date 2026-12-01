@@ -824,3 +824,15 @@ html.bi .dz-neck .linklike{margin-left:14px}
 .ai-sug .ai-take{min-height:28px;padding:2px 10px;font-size:12px;border-radius:8px;border:1px solid #0767b8;background:#fff;color:#0767b8;font-weight:600}
 #an-4m .s-ecrs{min-width:118px}
 #an-4m .s-el{display:block;width:100%;margin-top:4px;font-size:13px;color:var(--muted)}
+/* AI phase 3: slide summary on the dashboard; OIS check in step 5 (blue = suggestion) */
+.ai-tag{display:inline-block;font-size:10px;font-weight:700;color:#00467f;background:#e8f1fb;border-radius:4px;padding:1px 5px;vertical-align:2px}
+.dz-aisum-panel .panelhead{flex-wrap:wrap;gap:4px 12px}
+.dz-aisum-list{margin:0;padding:6px 16px 4px 36px;display:grid;gap:8px}
+.dz-aisum-list li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dz-aisum-list .ais-in{flex:1 1 320px;min-width:0}
+.dz-aisum-foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:6px 16px 14px}
+.dz-aisum-foot .ais-use{display:flex;gap:8px;align-items:center;font-size:14px}
+.dz-aisum-foot .ais-use input{width:18px;height:18px;min-height:0}
+.ai-ois ul{margin:6px 0 4px;padding-left:18px}.ai-ois li{margin:4px 0;line-height:1.45}
+.ai-k{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:0 6px;background:#eef2f6;color:#33475b}
+.ai-k-safety,.ai-k-quality{background:#fde8e6;color:#a12a1f}

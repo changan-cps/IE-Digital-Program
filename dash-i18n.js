@@ -182,6 +182,12 @@
     t: (k, ...a) => get(k, a, (z, e) => '\u2063' + z + '\u2064' + e + '\u2062'),   // บนหน้าเว็บ: ชั้นแปล (ui-i18n) วาง English เป็นบรรทัดที่สองใต้ 中文
     tn: (k, ...a) => get(k, a, '\n'),      // ในสไลด์: 中文 บรรทัดบน · English บรรทัดล่าง
   };
+  Object.assign(D.th, { aiSum: '🤖 สรุปด้วย AI', aiSumTip: 'ส่งตัวเลขสรุปของหน้านี้ (ไม่มีภาพ) ให้ AI เขียนประเด็นสำคัญ 3–5 ข้อ สำหรับสไลด์', aiSumBusy: 'AI กำลังสรุป…', aiSumTitle: 'ประเด็นสำคัญสำหรับสไลด์', aiSumNote: 'ร่างโดย AI · แก้ข้อความได้ · ใช้แทนประเด็นสำคัญในไฟล์ PPT · เก็บไว้เฉพาะแท็บนี้',
+    aiSumUse: 'ใช้ในไฟล์ PPT', aiSumClear: 'ลบสรุปนี้', aiSumDel: 'ลบข้อ', aiSumEmpty: 'AI ไม่มีข้อสรุป (ข้อมูลน้อยเกินไป)', aiSumFail: m => 'AI สรุปไม่สำเร็จ: ' + m });
+  Object.assign(D.en, { aiSum: '🤖 AI summary', aiSumTip: 'Sends this page\'s summary numbers (no images) to AI to write 3–5 key points for the slides', aiSumBusy: 'AI is summarizing…', aiSumTitle: 'Key points for the slides', aiSumNote: 'Drafted by AI · editable · replaces the key points in the PPT file · kept in this tab only',
+    aiSumUse: 'Use in the PPT file', aiSumClear: 'Remove this summary', aiSumDel: 'Remove point', aiSumEmpty: 'AI returned no points (too little data)', aiSumFail: m => 'AI summary failed: ' + m });
+  Object.assign(D.zh, { aiSum: '🤖 AI 总结', aiSumTip: '将本页汇总数字（不含图像）发送给 AI，撰写 3–5 条幻灯片要点', aiSumBusy: 'AI 正在总结…', aiSumTitle: '幻灯片要点', aiSumNote: 'AI 起草 · 可编辑 · 替换 PPT 文件中的要点 · 仅保存在此标签页',
+    aiSumUse: '用于 PPT 文件', aiSumClear: '删除此总结', aiSumDel: '删除要点', aiSumEmpty: 'AI 没有给出要点（数据太少）', aiSumFail: m => 'AI 总结失败：' + m });
   Object.assign(D.th, { lbrOp: 'LBR ต่อคน (นับคนละช่อง)', lbrBoth: 'Line Balance Rate = ΣCT ÷ (จำนวนสถานี × CT สูงสุด) · LBR ต่อคน นับผู้ปฏิบัติงานแต่ละคนเป็น 1 ช่อง', noAreaRo: 'ยังไม่มีข้อมูลในพื้นที่นี้', more: 'รายละเอียด',
     pptStep1: 'กำลังโหลดเครื่องมือ…', pptStep2: 'กำลังสร้างสไลด์…', pptStep3: 'กำลังบันทึกไฟล์…' });
   Object.assign(D.en, { lbrOp: 'LBR per operator', lbrBoth: 'Line Balance Rate = ΣCT ÷ (stations × max CT) · LBR per operator counts each operator as one slot', noAreaRo: 'No data in this area yet', more: 'Details',

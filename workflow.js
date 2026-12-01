@@ -335,7 +335,10 @@
       else d.insertAdjacentHTML('beforeend', '<p class="wf-todo">ตรวจขั้นตอนและเวลาในร่าง OIS ด้านบน แล้วกด “ตรวจแล้ว” ก่อนส่งอนุมัติ</p>');
       if (can && !sent) { const row = el('div', 'wf-btnrow');
         if (!o.reviewed) { const okb = el('button', 'primary', '✓ ตรวจแล้ว ใช้ OIS นี้'); okb.onclick = () => { o.reviewed = true; saveRec(); render(); }; row.appendChild(okb); }
-        const re = el('button', 'ghost', '↻ สร้างร่างใหม่จากวิธีล่าสุด'); re.onclick = () => genOis(); row.appendChild(re); d.appendChild(row); }
+        const re = el('button', 'ghost', '↻ สร้างร่างใหม่จากวิธีล่าสุด'); re.onclick = () => genOis(); row.appendChild(re);
+        if (window.CPS.sheet.configured()) { const ab = el('button', 'ghost', o.aiCheck ? '🤖 ให้ AI ตรวจอีกครั้ง' : '🤖 ให้ AI ตรวจร่าง OIS'); ab.title = 'ส่งชื่อขั้นตอน เวลา ประเภท และ TAKT (ไม่มีภาพ) ให้ AI หาจุดที่ผู้อนุมัติน่าจะถาม — เป็นคำแนะนำ ไม่บล็อกการส่ง'; ab.onclick = () => aiOisCheck(ab); row.appendChild(ab); }
+        d.appendChild(row); }
+      if (o.aiCheck) d.appendChild(aiCheckBox(o));
     } else {
       d.innerHTML = `<p class="muted">สร้างเอกสาร OIS มาตรฐานใหม่อัตโนมัติจากวิธีที่ปรับปรุงแล้ว</p>`;
       if (can) { const g = el('button', 'primary', '⚙ สร้าง OIS ใหม่อัตโนมัติ'); g.onclick = () => genOis(); d.appendChild(g); }
@@ -368,6 +371,28 @@
     return w.newOis;
   }
   function genOis() { const o = makeOis(); saveRec(); U().toast('สร้าง OIS ใหม่: ' + o.code); render(); }
+  // ---- AI ตรวจร่าง OIS: คำแนะนำก่อนส่ง Flow 1 (ไม่บล็อก) · เก็บผลไว้กับร่างนี้ ร่างใหม่ = ผลหายไปเอง ----
+  const AIK = { safety: 'ความปลอดภัย', quality: 'คุณภาพ', clarity: 'ความชัดเจน', time: 'เวลา' };
+  function aiCheckBox(o) {
+    const { esc } = U(), c = o.aiCheck, steps = o.steps || [], box = el('div', 'wf-advise info ai-ois');
+    box.innerHTML = `<b><span class="ai-tag">AI</span> <span>ผลตรวจร่าง OIS</span> · ${esc(U().dateTxt(c.at, true))}</b>` + (!c.items.length ? '<p>ไม่พบจุดที่น่าห่วง — ผู้ตรวจยังต้องดูเองก่อนกด “ตรวจแล้ว”</p>'
+      : `<ul>${c.items.map(x => `<li><span class="ai-k ai-k-${esc(x.kind)}">${esc(AIK[x.kind] || x.kind)}</span> ${x.i >= 0 && steps[x.i] ? `<span>ขั้นที่</span> ${x.i + 1} (${U().ud(steps[x.i].name || '')}) · ` : ''}${U().ud(x.text)}</li>`).join('')}</ul><p class="muted">เป็นคำแนะนำจาก AI ไม่บล็อกการส่ง — แก้วิธีทำงานในงานวิเคราะห์ แล้วสร้างร่างใหม่ ถ้าเห็นด้วย</p>`);
+    return box;
+  }
+  let aiOisBusy = false;
+  async function aiOisCheck(btn) {
+    if (aiOisBusy) return; const r = rec(), o = wf().newOis; if (!o) return;
+    const j = U().num(r.jph), body = { station: r.station || '', takt: j ? Math.round(3600 / j * 10) / 10 : null, ct: Math.round((o.steps || []).reduce((t, x) => t + U().num(x.sec), 0) * 10) / 10,
+      steps: (o.steps || []).map(x => ({ name: x.name, sec: U().num(x.sec), type: x.type })), ergo: '' };
+    aiOisBusy = true; const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังตรวจ…';
+    try {
+      const res = await window.CPS.sheet.call({ action: 'aioischeck' }, body);
+      if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
+      o.aiCheck = { at: Date.now(), items: res.items || [] }; saveRec(); render();
+      U().toast(o.aiCheck.items.length ? `AI พบ ${o.aiCheck.items.length} จุดที่ควรดู — อ่านในขั้น 5` : 'AI ไม่พบจุดที่น่าห่วง');
+    } catch (e) { U().toast('AI ตรวจไม่สำเร็จ: ' + e.message); btn.disabled = false; btn.textContent = label; }
+    aiOisBusy = false;
+  }
   // ---- Step 6: Approval ----
   function panelStep6(st, can) {
     const { esc } = U(); const w = wf(); const ap = w.approval || (w.approval = { submitted: false, by: '', flows: {} });
