@@ -59,6 +59,16 @@
     if (out !== n.data) { lastSet.set(n, out); n.data = out; } else lastSet.set(n, n.data);
     if (L === 'zhen') biMark(n.parentElement);
   }
+  // English ของลูกหนึ่งตัว (ไล่ลงไปทุกชั้น): ข้อความที่แปลแล้วใช้ English · ข้อมูลผู้ใช้ใช้ตามที่แสดง · ไอคอน/จุดสถานะ (role="img") และบรรทัดคำแปล AI ไม่นับ
+  function enOf(c) {
+    if (c.nodeType === 3) { if (enMap.has(c) && lastSet.get(c) === c.data) return enMap.get(c); return TH.test(c.data) && !(c.parentElement && c.parentElement.closest('[translate="no"]')) ? tr(c.data, 'en') : c.data; }
+    if (c.nodeType !== 1) return '';
+    if (c.getAttribute('role') === 'img' || c.classList.contains('ai-tr')) return '';
+    if (c.__biEn) return c.__biEn;
+    if (c.closest('[translate="no"]')) return c.textContent;
+    const ct = c.textContent; if (ct.indexOf('\u2063') >= 0) return ct.replace(BIRE, '$2');
+    let s = ''; for (const k of c.childNodes) s += enOf(k); return s;
+  }
   // บรรทัด English ของ element: ข้อความลูกเป็น English · ลูกที่เป็นตัวเลข/ข้อมูล (b, span …) ใช้ตามที่แสดง
   function biMark(p) {
     if (!p || INLINE(p) || p.closest('[translate="no"]')) return;
@@ -68,9 +78,9 @@
       else if (c.nodeType === 1) { if (!PHRASE.test(c.tagName)) { if (any || p.hasAttribute('data-bi-en')) p.removeAttribute('data-bi-en'); return; } const ct = c.textContent;
         if (c.tagName === 'BR') { line += ' · '; continue; }
         if (c.tagName === 'BUTTON' && (c.__biEn || c.hasAttribute('data-bi-en') || ct.indexOf('⁣') >= 0 || TH.test(ct))) continue;   // ปุ่มมีบรรทัด English ของตัวเอง
-        line += c.__biEn || (ct.indexOf('⁣') >= 0 ? ct.replace(BIRE, '$2') : TH.test(ct) && !c.querySelector('[translate="no"]') ? tr(ct, 'en') : ct); }   // ลูกที่มีบรรทัด English ของตัวเอง ไม่ซ้ำในบรรทัดของแม่
+        line += enOf(c); }   // ลูกที่มีบรรทัด English ของตัวเอง ใช้บรรทัดนั้น · ลูกที่ซ้อนหลายชั้นไล่หา English ทีละชั้น
     }
-    const shown = p.textContent.replace(/\s+/g, ' ').trim(), en = line.replace(/\s+/g, ' ').trim();
+    const shown = [...p.childNodes].map(c => c.nodeType === 1 && c.classList.contains('ai-tr') ? '' : c.textContent).join('').replace(/\s+/g, ' ').trim(), en = line.replace(/\s+/g, ' ').trim();
     if (!any || !en || en === shown) { p.removeAttribute('data-bi-en'); p.__biEn = null; return; }
     p.__biEn = en; const v = strip(shown, en).replace(/^[\s·]+/, '');
     if (p.getAttribute('data-bi-en') !== v) p.setAttribute('data-bi-en', v);
