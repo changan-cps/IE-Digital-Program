@@ -43,7 +43,7 @@
     (list || []).forEach((e, i) => DIMS.forEach(d => { const n = sc(e[d.k]); if (n && n <= 3) out.weak.push({ i: i + 1, name: e.name, dim: d.label, n }); }));
     return out;
   }
-  const easeColor = n => n <= 3 ? '#c0392b' : n < 4 ? '#9a5b00' : '#15856b';
+  const easeColor = n => n <= 3 ? '#c0392b' : n < 4 ? '#4f6478' : '#15856b';
 
   function blank() {
     const { uid } = U();
@@ -790,13 +790,13 @@
     if (!host || !editing) return; const { fmt } = U(), list = editing.elements || [];
     const put = (id, h) => { const e = host.querySelector('#' + id + ' .ts-sum'); if (e) e.innerHTML = h; };
     const r = lastSwct;
-    put('ts-s-swct', r && list.length ? `CT ${fmt(r.cycle)} วิ${r.takt ? ` · TAKT ${fmt(r.takt)} วิ${r.cycle > r.takt ? ` · <span class="wf-warn"><span>เกิน TAKT</span> ${fmt(r.cycle - r.takt)} วิ</span>` : ' · <span class="ok-txt">✓ ไม่เกิน TAKT</span>'}` : ''}` : '');
+    put('ts-s-swct', r && list.length ? `CT ${fmt(r.cycle)} วิ${r.takt ? ` · TAKT ${fmt(r.takt)} วิ${r.cycle > r.takt ? ` · <span class="wf-bad"><span>เกิน TAKT</span> ${fmt(r.cycle - r.takt)} วิ</span>` : ' · <span class="ok-txt">✓ ไม่เกิน TAKT</span>'}` : ''}` : '');
     const nH = list.filter(e => e.lh && e.lh.s && e.rh && e.rh.s).length;
     put('ts-s-hands', list.length ? `<span>ใส่สัญลักษณ์ครบ</span> ${nH}/${list.length}` : '');
     const es = easeSummary(list);
-    put('ts-s-ease', es.avg ? `<span>เฉลี่ย</span> ${es.avg.toFixed(2)}/5${es.weak.length ? ` · <span class="wf-warn"><span>จุดต้องปรับปรุง</span> ${es.weak.length}</span>` : ''}` : '<span>ยังไม่ได้ให้คะแนน</span>');
+    put('ts-s-ease', es.avg ? `<span>เฉลี่ย</span> ${es.avg.toFixed(2)}/5${es.weak.length ? ` · <span class="wf-bad"><span>จุดต้องปรับปรุง</span> ${es.weak.length}</span>` : ''}` : '<span>ยังไม่ได้ให้คะแนน</span>');
     const rk = (editing.ergo || {}).risk, RK = { low: 'ต่ำ', medium: 'ปานกลาง', high: 'สูง' };
-    put('ts-s-ergo', rk ? `<span>ความเสี่ยงรวม</span> <span class="${rk === 'high' ? 'wf-warn' : ''}">${RK[rk] || rk}</span>` : '<span>ยังไม่ประเมิน</span>');
+    put('ts-s-ergo', rk ? `<span>ความเสี่ยงรวม</span> <span class="${rk === 'high' ? 'wf-bad' : ''}">${RK[rk] || rk}</span>` : '<span>ยังไม่ประเมิน</span>');
   }
   function pinSummary(t) {
     const p = host && host.querySelector('#ts-pin'); if (!p || !editing) return;

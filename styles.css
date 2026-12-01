@@ -797,3 +797,9 @@ html.bi .dz-neck .linklike{margin-left:14px}
 .dz-more summary{cursor:pointer;color:#00467f;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
 .dz-more p{margin:4px 0 0;line-height:1.5}
 #an-target .pull.g-hot{background:#0767b8;border-color:#0767b8}
+/* round 32: ease-target status in one box; amber reserved for status (near-limit bands are slate, bad values red) */
+.g-src div.g-warn p{margin:0}
+.g-src div.g-warn p+p{margin-top:4px}
+.g-src div.g-warn .g-from{margin:6px 0 0;color:#5b4a2a;font-size:13px}
+#an-target .g-ts{color:var(--muted)}
+.wf-bad{color:#b3261e;font-weight:600}

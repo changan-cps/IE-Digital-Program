@@ -36,7 +36,7 @@
   const unitN = n => n === 1 && L('unit') === 'stations' ? 'station' : L('unit');
   let editMode = false, editSnap = null;   // ตารางสถานีอ่านอย่างเดียวจนกว่าจะกด "แก้ไขตาราง" (กันพิมพ์โดนช่องโดยไม่ตั้งใจ)
   const lineKey = r => [r.workshop || '', r.group || '', r.team || '', r.model || '-', r.submodel || '-'].join('§');
-  const loadColor = p => p > 100 ? '#c0392b' : p >= 90 ? '#9a5b00' : p >= 75 ? '#1e7a46' : '#15856b';
+  const loadColor = p => p > 100 ? '#c0392b' : p >= 90 ? '#4f6478' : p >= 75 ? '#1e7a46' : '#15856b';
 
   function blank(prev) {
     return {
@@ -108,7 +108,7 @@
     return { n, sum, max, avg: sum / n, neck: neck ? neck.label : '', lbr: sum / (n * max) * 100,
       eff: tk ? sum / (n * tk) * 100 : 0, minSt: tk ? Math.ceil(sum / tk - 1e-9) : 0, tk };
   }
-  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#9a5b00' : '#c0392b';
+  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#4f6478' : '#c0392b';
   // ตัวเลขสมดุลไลน์ชุดเดียวทั้งแอป (แดชบอร์ด · หน้าสมดุลสถานี · PPT)
   // ค่าหลักนับตามสถานี (CT ในตารางสถานี) · ถ้าสถานีมีผู้ปฏิบัติงานหลายคน แสดงค่าต่อคนเป็นบรรทัดรอง
   const LI = () => window.CPSDashI18n;

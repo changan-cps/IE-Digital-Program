@@ -9,7 +9,7 @@
   // categorical slots (validated, fixed order) + ink/grid tokens of the app
   const C = { s1: '#2a78d6', s2: '#eb6834', s3: '#1baf7a', s4: '#eda100', s5: '#e87ba4', ink: '#17324b', muted: '#60788d', grid: '#e6edf3', base: '#c9d6e2' };
   const SYM = [['O', '○', C.s1], ['T', '⇨', C.s2], ['D', 'D', C.s3], ['H', '▽', C.s4], ['I', '□', C.s5]];
-  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#9a5b00' : '#c0392b';
+  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#4f6478' : '#c0392b';
 
   // ---------- periods ----------
   const parseD = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };

@@ -186,25 +186,27 @@
   function targets() {
     const tg = editing.targets || (editing.targets = {});
     const el = host.querySelector('#an-target');
-    el.innerHTML = `<div class="panelhead"><h2>เป้าหมายคะแนนความง่าย (ก่อน → หลัง)</h2><button class="pull ghost" type="button">ดึงคะแนนปัจจุบันจาก Time Study</button></div>
-      <div class="tbl"><table class="el-table"><thead><tr><th>มิติ</th><th>คะแนนปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => `<tr data-k="${k}"><td><b>${l}</b></td><td><input class="g-now r-sec" type="number" min="1" max="5" step="0.01"><span class="g-ts" translate="no"></span></td><td><input class="g-goal r-sec" type="number" min="1" max="5" step="0.01"><span class="g-note"></span></td><td><input class="g-act" placeholder="มาตรการที่จะทำ"></td></tr>`).join('')}</tbody></table></div>
+    el.innerHTML = `<div class="panelhead"><h2>เป้าหมายคะแนนความง่าย (ก่อน → หลัง)</h2><button class="pull ghost" type="button">ดึงคะแนนจาก Time Study</button></div>
+      <div class="tbl"><table class="el-table"><thead><tr><th>มิติ</th><th>คะแนนที่บันทึก</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => `<tr data-k="${k}"><td><b>${l}</b></td><td><input class="g-now r-sec" type="number" min="1" max="5" step="0.01"><span class="g-ts"></span></td><td><input class="g-goal r-sec" type="number" min="1" max="5" step="0.01"><span class="g-note"></span></td><td><input class="g-act" placeholder="มาตรการที่จะทำ"></td></tr>`).join('')}</tbody></table></div>
       <div class="g-src"></div>
       <p class="hint">${editing.station ? 'คะแนน 1 = ยากสุด, 5 = ง่ายสุด' : 'คะแนน 1 = ยากสุด, 5 = ง่ายสุด · เลือกสถานีในข้อมูลงานเพื่อดึงคะแนนปัจจุบันจาก Time Study อัตโนมัติ'}</p>`;
     const srcLine = () => {
       const box = el.querySelector('.g-src'), { live, keys } = easeDiff(editing), src = tg._src;
       const low = [];
       el.querySelectorAll('tr[data-k]').forEach(tr => { const k = tr.dataset.k, off = keys.includes(k), r = tg[k] || {}, lv = live && live[k] ? Math.round(live[k] * 100) / 100 : null;
-        tr.classList.toggle('g-off', off); tr.querySelector('.g-ts').textContent = off && lv != null ? '→ TS ' + lv : '';
+        tr.classList.toggle('g-off', off); tr.querySelector('.g-ts').innerHTML = off && lv != null ? '<span>Time Study ล่าสุด</span> ' + lv : '';
         // เป้าต้องสูงกว่าคะแนนปัจจุบัน (5 = ง่ายสุด) · เทียบกับค่าใน Time Study ถ้ามี
         const cur = lv != null ? lv : (r.now !== '' && r.now != null ? Number(r.now) : null), g = r.goal !== '' && r.goal != null ? Number(r.goal) : null;
-        const bad = cur != null && g != null && g <= cur; tr.classList.toggle('g-low', bad); if (bad && k !== 'avg') low.push(k);
-        tr.querySelector('.g-note').innerHTML = bad ? '<span>เป้าไม่สูงกว่าคะแนนปัจจุบัน</span> (' + cur + ')' : ''; });
-      const nOff = keys.filter(k => k !== 'avg').length;
+        const bad = cur != null && g != null && g <= cur; tr.classList.toggle('g-low', bad); if (bad) low.push(k);
+        tr.querySelector('.g-note').innerHTML = bad ? (lv != null ? '<span>ต้องสูงกว่า Time Study ล่าสุด</span> (' : '<span>ต้องสูงกว่าคะแนนที่บันทึก</span> (') + cur + ')' : ''; });
+      const nOff = keys.length;   // นับทุกแถวที่มีกรอบส้ม รวมแถว "รวม" ให้ตรงกับที่เห็น
       const anyNow = TDIMS.some(([k]) => tg[k] && tg[k].now !== '' && tg[k].now != null);
       const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
-      box.innerHTML = (nOff ? `<p class="g-warn"><span>⚠ คะแนนปัจจุบันไม่ตรงกับ Time Study ตอนนี้</span> (<span>มิติที่ไม่ตรง</span>: ${nOff}) · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนปัจจุบันจาก Time Study" ด้านบน</span>'}</p>` : '')
-        + (low.length ? `<p class="g-warn"><span>⚠ เป้าหมายต้องสูงกว่าคะแนนปัจจุบัน — ตั้งเป้าใหม่</span> (<span>มิติ</span>: ${low.length})</p>` : '')
-        + (from ? `<p class="g-from">${from}</p>` : '');
+      const lines = [];
+      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span> (<span>แถว</span>: ${nOff}) · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนจาก Time Study" ด้านบน</span>'}</p>`);
+      if (low.length) lines.push(`<p><span>⚠ เป้าหมายต้องสูงกว่าคะแนนก่อนปรับปรุง — ตั้งเป้าใหม่</span> (<span>แถว</span>: ${low.length})</p>`);
+      // สถานะทั้งหมดอยู่ในกล่องเดียว · ที่มาของคะแนนเป็นบรรทัดเล็กท้ายกล่อง
+      box.innerHTML = lines.length ? `<div class="g-warn">${lines.join('')}${from ? `<p class="g-from">${from}</p>` : ''}</div>` : from ? `<p class="g-from">${from}</p>` : '';
       const pb = el.querySelector('.pull'); if (pb) pb.classList.toggle('g-hot', nOff > 0);
     };
     el.querySelectorAll('tr[data-k]').forEach(tr => {
@@ -217,7 +219,7 @@
       if (!e) { U().toast('ไม่พบ Time Study ชื่อเดียวกับงานนี้ที่มีคะแนนแล้ว'); return; }
       TDIMS.forEach(([k]) => { const v = e[k]; if (v) (tg[k] || (tg[k] = {})).now = (Math.round(v * 100) / 100).toString(); });
       tg._src = { at: new Date().toISOString(), n: e.rounds };
-      targets(); U().toast('ดึงคะแนนปัจจุบันแล้ว');
+      targets(); U().toast('ดึงคะแนนจาก Time Study แล้ว');
     };
   }
 
@@ -405,7 +407,7 @@ ${row('รอบเวลา (วิ)', fmt(b.ct), fmt(a.ct))}${row('VA (วิ)
 </tbody></table><p><b>${has ? 'ลดรอบเวลา ' + fmt(saved) + ' วิ (' + fmt(savedPct) + '%)' : 'ยังไม่มีข้อมูลหลังปรับปรุง'}</b></p>
 <h2>รายละเอียดขั้นตอน</h2>${elTbl(j.before, 'ก่อนปรับปรุง')}${elTbl(j.after, 'หลังปรับปรุง')}
 <h2>สังเกตหน้างาน</h2>${!(j.observe || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หัวข้อ</th><th>สภาพปัจจุบัน</th><th>ผลต่อความง่าย</th></tr></thead><tbody>${j.observe.map(o => `<tr><td>${esc(o.item)}</td><td>${esc(o.now)}</td><td>${esc(o.effect)}</td></tr>`).join('')}</tbody></table>`}
-<h2>เป้าหมายคะแนนความง่าย</h2>${easeDiff(j).keys.length ? '<p class="warn">⚠ คะแนนปัจจุบันในตารางนี้ไม่ตรงกับ Time Study ล่าสุด — อัปเดตในแอปก่อนใช้รายงาน</p>' : ''}${j.targets && j.targets._src ? `<p class="src">ดึงจาก Time Study ${j.targets._src.n} รอบ · ${esc(U().dateTxt(j.targets._src.at))}</p>` : ''}${!TDIMS.some(([k]) => j.targets && j.targets[k] && (j.targets[k].now || j.targets[k].goal)) ? '<p>—</p>' : `<table class="el"><thead><tr><th>มิติ</th><th>ปัจจุบัน</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => { const r = (j.targets || {})[k] || {}; return `<tr><td>${l}</td><td>${esc(r.now || '—')}</td><td>${esc(r.goal || '—')}</td><td>${esc(r.act || '')}</td></tr>`; }).join('')}</tbody></table>`}
+<h2>เป้าหมายคะแนนความง่าย</h2>${easeDiff(j).keys.length ? '<p class="warn">⚠ คะแนนที่บันทึกในตารางนี้ไม่ตรงกับ Time Study ล่าสุด — อัปเดตในแอปก่อนใช้รายงาน</p>' : ''}${j.targets && j.targets._src ? `<p class="src">ดึงจาก Time Study ${j.targets._src.n} รอบ · ${esc(U().dateTxt(j.targets._src.at))}</p>` : ''}${!TDIMS.some(([k]) => j.targets && j.targets[k] && (j.targets[k].now || j.targets[k].goal)) ? '<p>—</p>' : `<table class="el"><thead><tr><th>มิติ</th><th>คะแนนที่บันทึก</th><th>เป้าหมาย</th><th>มาตรการหลัก</th></tr></thead><tbody>${TDIMS.map(([k, l]) => { const r = (j.targets || {})[k] || {}; return `<tr><td>${l}</td><td>${esc(r.now || '—')}</td><td>${esc(r.goal || '—')}</td><td>${esc(r.act || '')}</td></tr>`; }).join('')}</tbody></table>`}
 <h2>ข้อเสนอปรับปรุง (4M1E)</h2>${!(j.suggest || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>หมวด</th><th>ข้อเสนอ</th><th>ลำดับ</th></tr></thead><tbody>${j.suggest.slice().sort((x, y) => (x.prio || '').localeCompare(y.prio || '')).map(s => `<tr><td>${esc(catLabel(s.cat))}</td><td>${esc(s.text)}</td><td>${esc(s.prio)}</td></tr>`).join('')}</tbody></table>`}
 <h2>การอบรม (รายเดือน)</h2>${!(j.training || []).length ? '<p>—</p>' : `<table class="el"><thead><tr><th>เดือน</th><th>คน</th><th>ผู้สอน</th><th>หัวข้อ</th></tr></thead><tbody>${j.training.slice().sort((x, y) => (y.month || '').localeCompare(x.month || '')).map(r => `<tr><td>${esc(r.month)}</td><td style="text-align:right">${fmt(num(r.count))}</td><td>${esc(r.trainer)}</td><td>${esc(r.topic)}</td></tr>`).join('')}</tbody></table><p>รวม ${tr.people} คน · ${tr.months} เดือน</p>`}
 <h2>สรุป</h2><p class="concl" translate="no">${esc(conclusion(j, b, a, has, saved, savedPct, b.NVA - a.NVA))}</p>`);

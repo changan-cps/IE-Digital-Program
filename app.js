@@ -806,7 +806,7 @@
     return adv.status === 'improve' ? { key: 'decide', label: load > 100 ? 'เกิน TAKT · ต้องทำ Kaizen' : 'ต้องตัดสินใจ', alarm: load > 100, reasons: adv.reasons, load } : adv.status === 'ok' ? { key: 'ok', label: 'ปกติ', load } : { key: 'nodata', label: 'รอข้อมูล', load };
   }
   // ---- Line Balance Rate: ไลน์ = ทีม + รุ่น/รุ่นย่อย · LBR = ΣCT ÷ (จำนวนสถานี × CT สูงสุด) × 100 ----
-  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#9a5b00' : '#c0392b';
+  const lbrColor = v => v >= 85 ? '#15856b' : v >= 70 ? '#4f6478' : '#c0392b';
   function lineBalance() {
     const map = new Map();
     listStations().forEach(r => {

@@ -253,7 +253,7 @@
     d.appendChild(box);
 
     const tbl = document.createElement('div'); tbl.className = 'table-scroll';
-    const loadCell = v => { const load = takt ? (num(v) / takt) * 100 : 0; const col = load > 100 ? '#c0392b' : load > num(lb.limit || 90) ? '#9a5b00' : '#15856b'; return `<div class="sb-bar"><div class="sb-bar-track"><i style="width:${Math.min(load, 100)}%;background:${col}"></i></div><span style="color:${col}">${fmt(load)}%</span></div>`; };
+    const loadCell = v => { const load = takt ? (num(v) / takt) * 100 : 0; const col = load > 100 ? '#c0392b' : load > num(lb.limit || 90) ? '#4f6478' : '#15856b'; return `<div class="sb-bar"><div class="sb-bar-track"><i style="width:${Math.min(load, 100)}%;background:${col}"></i></div><span style="color:${col}">${fmt(load)}%</span></div>`; };
     const sysOf = it => num(it.locked ? it.ct : lb.saved && lb.proposed && lb.proposed[it.id] != null ? lb.proposed[it.id] : propOf[it.id]);
     const showSys = all.some(it => Math.abs(sysOf(it) - num(it.ct)) > 0.05);   // ไม่มีการย้ายงาน = ค่าเท่า CT ที่ใช้ทุกแถว ไม่ต้องแสดงซ้ำ
     const manualOf = it => !it.locked && lb.rows[it.id] != null && Math.abs(num(lb.rows[it.id]) - sysOf(it)) > 0.05;
