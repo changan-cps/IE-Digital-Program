@@ -172,7 +172,8 @@
       </section>
 
       <section class="panel" id="ts-s-el"><div class="panelhead"><h2>Element <span id="ts-count">0</span></h2>
-        <button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div>
+        <div class="head-btns"><button id="ts-aitype" class="ghost" type="button" title="ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว">🤖 AI เสนอประเภท</button><button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div></div>
+        <div id="ts-aitype-bar" class="ai-sug-bar" role="status" hidden></div>
         <div id="ts-table" class="tbl"></div>
         <div id="ts-metrics" class="mini-metrics"></div>
         <div id="ts-bar" class="stack"></div>
@@ -248,6 +249,7 @@
     host.querySelector('#ts-mark').onclick = markStart;
     host.querySelector('#ts-lap').onclick = lap;
     host.querySelector('#ts-undo').onclick = undoLap;
+    host.querySelector('#ts-aitype').onclick = aiTypes;
     host.querySelector('#ts-addrow').onclick = () => { s.elements.push({ id: U().uid(), name: '', sec: '', type: '', note: '' }); renderTable(); };
     host.querySelector('#ts-ai').onclick = aiAnalyze;
     // the AI button lives in the collapsed tools strip; this copy in the video header keeps it in sight once a video is loaded
@@ -266,7 +268,7 @@
   function applyLock() {
     if (!host || !editing || !submittedFor(editing) || unlockedId === editing.id || !D().canEdit()) return;
     host.querySelectorAll('#tab-timestudy input:not(#ts-file), #tab-timestudy select:not(#ts-rate):not(#th-cmp), #tab-timestudy textarea').forEach(x => { x.disabled = true; });
-    host.querySelectorAll('#ts-save, #ts-addrow, .r-del, #ts-ai, #ts-ai-top, #ts-ergo-ai, #ts-mark, #ts-lap, #ts-undo, .r-type button, #ts-frames-btn, #ts-sound, #ts-sound-els').forEach(b => { b.disabled = true; });
+    host.querySelectorAll('#ts-save, #ts-addrow, #ts-aitype, .ai-take, .ai-take-blank, .r-del, #ts-ai, #ts-ai-top, #ts-ergo-ai, #ts-mark, #ts-lap, #ts-undo, .r-type button, #ts-frames-btn, #ts-sound, #ts-sound-els').forEach(b => { b.disabled = true; });
   }
 
   function fld(label, key, val, ph, type) {
@@ -535,7 +537,37 @@
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
       mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
-    renderEase(); renderSwct(); renderHands(); applyLock();
+    renderEase(); renderSwct(); renderHands(); aiTypeBar(); applyLock();
+  }
+  // ---- AI เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน (ไม่มีภาพ) · ข้อเสนอเก็บเฉพาะในหน้านี้ ไม่บันทึก จนกว่าผู้ใช้กด "ใช้" ----
+  const aiSug = new Map(); let aiSugFor = null, aiTypeBusy = false;
+  const sugOf = e => (editing && aiSugFor === editing.id && e.id ? aiSug.get(e.id) : null);
+  function aiTypeBar() {
+    const bar = host.querySelector('#ts-aitype-bar'); if (!bar) return;
+    const list = editing ? editing.elements : [], diff = list.filter(e => { const g = sugOf(e); return g && g.type !== e.type; });
+    const blank = diff.filter(e => !e.type);
+    if (!diff.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+    bar.hidden = false;
+    bar.innerHTML = `<span><b>AI</b> เสนอประเภทต่างจากที่เลือก ${diff.length} แถว${blank.length ? ` (ยังไม่ระบุ ${blank.length} แถว)` : ''} — ตรวจแล้วกด “ใช้” ทีละแถว</span>${blank.length ? `<button type="button" class="ghost ai-take-blank">ใช้กับแถวที่ยังไม่ระบุ (${blank.length})</button>` : ''}<button type="button" class="linklike ai-sug-hide">ซ่อนข้อเสนอ</button>`;
+    const tb = bar.querySelector('.ai-take-blank'); if (tb) tb.onclick = () => { blank.forEach(e => { e.type = aiSug.get(e.id).type; aiSug.delete(e.id); }); renderTable(); saveDraft(); };
+    bar.querySelector('.ai-sug-hide').onclick = () => { aiSug.clear(); renderTable(); };
+  }
+  async function aiTypes() {
+    if (aiTypeBusy || !editing) return;
+    if (!window.CPS.sheet.configured()) { U().toast('เครื่องนี้ยังไม่เชื่อมข้อมูลกลาง — ขอลิงก์สำหรับทีมจากผู้ดูแลระบบ'); return; }
+    const list = editing.elements; list.forEach(e => { if (!e.id) e.id = U().uid(); });
+    const els = list.map((e, i) => ({ i, name: String(e.name || '').trim(), sec: U().num(e.sec), steps: U().num(e.steps), kind: kindOf(e) })).filter(x => x.name);
+    if (!els.length) { U().toast('ใส่ชื่อขั้นตอนก่อน แล้วค่อยให้ AI เสนอประเภท'); return; }
+    aiTypeBusy = true; const btn = host.querySelector('#ts-aitype'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังดู ' + els.length + ' ขั้นตอน…';
+    try {
+      const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: editing.station || editing.name || '', elements: els });
+      if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
+      if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
+      let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { aiSug.set(e.id, { type: x.type, why: x.why }); if (x.type !== e.type) n++; } });
+      renderTable();
+      U().toast(n ? `AI เสนอประเภทต่างจากที่เลือก ${n} แถว — ตรวจแล้วกด “ใช้” ทีละแถว` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
+    } catch (e) { U().toast('AI เสนอประเภทไม่สำเร็จ: ' + e.message); }
+    aiTypeBusy = false; btn.disabled = false; btn.textContent = label;
   }
   // ---- ตารางงานมาตรฐาน (Standardized Work Combination Table) ----
   const KINDS = [['manual', 'งานมือ'], ['walk', 'เดิน'], ['wait', 'รอ'], ['auto', 'เครื่องจักร']];
@@ -760,6 +792,11 @@
     const paintType = () => { type.classList.toggle('need', !e.type); type.querySelectorAll('button').forEach(b => { const on = b.dataset.ty === e.type; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
     type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; paintType(); refreshMetrics(); saveDraft(); });
     paintType();
+    { const sg = sugOf(e); if (sg && sg.type !== e.type) {
+      const tyc = (U().TYPES.find(x => x.k === sg.type) || {}).color || '#4f6478';
+      type.insertAdjacentHTML('afterend', `<div class="ai-sug"><b>AI</b> <span class="ai-ty" style="--c:${tyc}">${sg.type}</span><small>${U().esc(sg.why || '')}</small><button type="button" class="ai-take">ใช้ ${sg.type}</button></div>`);
+      tr.querySelector('.ai-take').onclick = () => { e.type = sg.type; aiSug.delete(e.id); renderTable(); saveDraft(); };
+    } }
     const stp = tr.querySelector('.r-steps'); stp.value = e.steps ?? ''; stp.oninput = () => { e.steps = stp.value; refreshMetrics(); };
     const op = tr.querySelector('.r-op'); op.value = e.op || 1; op.oninput = () => { e.op = Math.max(1, Math.min(9, parseInt(op.value, 10) || 1)); renderSwct(); };
     const kd = tr.querySelector('.r-kind'), mc = tr.querySelector('.r-mach');
