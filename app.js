@@ -795,7 +795,7 @@
     const FL = (window.CPSWorkflow && window.CPSWorkflow.FLOWS) || [], f = FL[av.firstPending];
     let lab = approvalText(av); if (opt && opt.dept && f) lab = lab.replace(/^(รอ Flow \d+)/, '$1 · ' + f.name.split('·').pop().trim());
     const tip = av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '';
-    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${approvalDots(w)}${av.redo ? `<span class="ap-redo-t">↺ ต้องอนุมัติใหม่ ${av.redo}</span>` : ''}</span>`;
+    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${opt && opt.dots ? approvalDots(w) : ''}${av.redo ? `<span class="ap-redo-t">↺ ต้องอนุมัติใหม่ ${av.redo}</span>` : ''}</span>`;
   }
   // สถานะของสถานีชุดเดียวทั้งแอป (ชิปในตาราง · การ์ดสรุป · แดชบอร์ด)
   function statusOf(r) {

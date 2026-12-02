@@ -37,7 +37,7 @@
   }
   const idxOf = (bs, s) => { const d = parseD(s); if (!d) return -1; for (let i = 0; i < bs.length; i++) if (d >= bs[i].a && d < bs[i].b) return i; return -1; };
   const rangeText = B => per(loc => mode === 'week'
-    ? dt(B[0].a, { day: 'numeric', month: 'short' }, loc) + ' – ' + dt(new Date(Math.min(B[B.length - 1].b - 864e5, Date.now())), { day: 'numeric', month: 'short', year: 'numeric' }, loc)
+    ? dt(B[0].a, { day: 'numeric', month: 'short', year: 'numeric' }, loc) + ' – ' + dt(new Date(Math.min(B[B.length - 1].b - 864e5, Date.now())), { day: 'numeric', month: 'short', year: 'numeric' }, loc)
     : dt(B[0].a, { month: 'long', year: 'numeric' }, loc) + ' – ' + dt(B[B.length - 1].a, { month: 'long', year: 'numeric' }, loc));
 
   // ---------- data per period ----------

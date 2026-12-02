@@ -705,7 +705,8 @@
   // ---- ตารางงานมาตรฐาน (Standardized Work Combination Table) ----
   const KINDS = [['manual', 'งานมือ'], ['walk', 'เดิน'], ['wait', 'รอ'], ['auto', 'เครื่องจักร']];
   // ความสูญเปล่า 8 ประการ (ระบุเฉพาะขั้นตอน NVA)
-  const WASTES = [['defect', 'ของเสีย / งานแก้'], ['overprod', 'ผลิตเกิน'], ['waiting', 'รอคอย'], ['talent', 'ไม่ใช้ศักยภาพคน'], ['transport', 'ขนย้าย'], ['inventory', 'ของค้าง / สต็อกเกิน'], ['motion', 'เคลื่อนไหวเกินจำเป็น'], ['extra', 'กระบวนการเกินจำเป็น']];
+  const WASTES = [['waiting', 'รอคอย'], ['motion', 'เคลื่อนไหวเกินจำเป็น'], ['transport', 'ขนย้าย'], ['extra', 'กระบวนการเกินจำเป็น'], ['defect', 'ของเสีย / งานแก้'], ['inventory', 'ของค้าง / สต็อกเกิน'], ['overprod', 'ผลิตเกิน'], ['talent', 'ไม่ใช้ศักยภาพคน']];
+  const wasteFromKind = e => ({ wait: 'waiting', walk: 'motion' })[kindOf(e)] || '';   // ค่าเริ่มต้นจากแบบงาน (แก้ได้)
   const wasteName = k => (WASTES.find(w => w[0] === k) || [, ''])[1];
   const okWaste = (type, w) => type === 'NVA' && WASTES.some(x => x[0] === w) ? w : '';
   function kindOf(e) {
@@ -930,7 +931,7 @@
     const ws = tr.querySelector('.r-waste'); ws.value = e.type === 'NVA' ? (e.waste || '') : '';
     ws.onchange = () => { if (ws.value) e.waste = ws.value; else delete e.waste; saveDraft(); };
     const paintType = () => { ws.hidden = e.type !== 'NVA'; if (e.type !== 'NVA') delete e.waste; ws.value = e.waste || ''; type.classList.toggle('need', !e.type); type.querySelectorAll('button').forEach(b => { const on = b.dataset.ty === e.type; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
-    type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; paintType(); refreshMetrics(); saveDraft(); });
+    type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; if (e.type === 'NVA' && !e.waste && wasteFromKind(e)) e.waste = wasteFromKind(e); paintType(); refreshMetrics(); saveDraft(); });
     paintType();
     { const sg = sugOf(e); if (sugDiff(e, sg)) {
       const tyc = (U().TYPES.find(x => x.k === sg.type) || {}).color || '#4f6478';
@@ -943,7 +944,7 @@
     const kd = tr.querySelector('.r-kind'), mc = tr.querySelector('.r-mach');
     const machOff = () => { mc.disabled = kd.value !== 'auto'; mc.placeholder = mc.disabled ? '—' : ''; mc.title = mc.disabled ? 'ใช้เฉพาะแบบงาน “เครื่องจักร”' : 'เวลาที่เครื่องจักร/หุ่นยนต์ทำงานเองต่อจากขั้นนี้'; };
     kd.value = kindOf(e); mc.value = e.mach ?? ''; machOff();
-    kd.onchange = () => { e.kind = kd.value; machOff(); renderSwct(); };
+    kd.onchange = () => { e.kind = kd.value; machOff(); if (e.type === 'NVA' && !e.waste && wasteFromKind(e)) { e.waste = wasteFromKind(e); ws.value = e.waste; } renderSwct(); };
     const pop = tr.querySelector('.ease-pop');
     // กล่องเลือกคะแนนลอยเหนือตาราง (ตารางเลื่อนแนวนอนได้ จึงใช้ fixed ไม่ให้ถูกตัด) · จอเล็กแสดงในการ์ดตามปกติ
     pop.ontoggle = () => {

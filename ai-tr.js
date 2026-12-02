@@ -22,7 +22,7 @@
     if (nx && nx.classList.contains('ai-tr')) nx.remove();
     if (!hit) { if (!failed.has(t)) pending.add(t); return; }
     el.dataset.aiTr = t;
-    el.insertAdjacentHTML('afterend', `<span class="ai-tr" translate="no" title="แปลโดย AI — ต้นฉบับอยู่ด้านบน"><b>AI</b>${esc(hit.zh)} <i>· ${esc(hit.en)}</i></span>`);
+    el.insertAdjacentHTML('afterend', `<span class="ai-tr" translate="no" title="AI 翻译 · 原文在上方 / AI translation · original above"><b>AI</b>${esc(hit.zh)} <i>· ${esc(hit.en)}</i></span>`);
   }
   function clearAll() {
     document.querySelectorAll('.ai-tr').forEach(x => x.remove());
