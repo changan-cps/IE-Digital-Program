@@ -131,15 +131,15 @@
       </div>
       <section class="panel" id="ts-s-info"><div class="panelhead"><h2>ข้อมูลงาน</h2></div>
         <div class="field-grid">
-          ${fld('รหัสสถานี (ใช้รวมรอบจับเวลา)', 'station', s.station || '', 'เช่น CA-05A')}
-          ${fld('ชื่องาน / กระบวนการ', 'name', s.name, 'เช่น ประกอบฝาปั๊ม')}
-          ${fld('ผู้ปฏิบัติงาน', 'operator', s.operator)}
+          ${fld('รหัสสถานี (ใช้รวมรอบจับเวลา)', 'station', s.station || '', 'เช่น CA-05A', '', true)}
+          ${fld('ชื่องาน / กระบวนการ', 'name', s.name, 'เช่น ประกอบฝาปั๊ม', '', true)}
+          ${fld('ผู้ปฏิบัติงาน', 'operator', s.operator, '', '', true)}
           ${(() => { const M = D().MODELS, cur = s.model || '', other = !!cur && !M.includes(cur);
-            return `<label class="field"><span>รุ่นรถ (Model)</span><select id="ts-model"><option value="">— เลือกรุ่น —</option>${M.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('')}<option value="__other"${other ? ' selected' : ''}>อื่นๆ (ระบุ)</option></select>
+            return `<label class="field"><span>รุ่นรถ (Model)<b class="req" aria-hidden="true"> *</b></span><select id="ts-model" aria-required="true"><option value="">— เลือกรุ่น —</option>${M.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('')}<option value="__other"${other ? ' selected' : ''}>อื่นๆ (ระบุ)</option></select>
               <input id="ts-model-other" placeholder="ระบุรุ่น เช่น C857 PHEV" value="${other ? esc(cur) : ''}"${other ? '' : ' hidden'} style="margin-top:6px"></label>`; })()}
           ${(() => { const cur = s.jph || (D().listStations().find(r => D().group.key(r) === D().group.key(s)) || {}).jph || '';
-            return `<label class="field"><span>Target JPH (คัน/ชม.) · TAKT <b id="ts-takt">${U().num(cur) ? U().fmt(3600 / U().num(cur)) + ' วิ' : '—'}</b></span><input id="ts-jph" type="number" min="1" step="1" inputmode="numeric" list="ts-jph-list" value="${esc(cur)}" placeholder="เช่น 22"><datalist id="ts-jph-list">${D().JPHS().map(j => `<option value="${j}">`).join('')}</datalist></label>`; })()}
-          ${fld('วันที่', 'date', s.date, '', 'date')}
+            return `<label class="field"><span>Target JPH (คัน/ชม.)<b class="req" aria-hidden="true"> *</b> · TAKT <b id="ts-takt">${U().num(cur) ? U().fmt(3600 / U().num(cur)) + ' วิ' : '—'}</b></span><input id="ts-jph" aria-required="true" type="number" min="1" step="1" inputmode="numeric" list="ts-jph-list" value="${esc(cur)}" placeholder="เช่น 22"><datalist id="ts-jph-list">${D().JPHS().map(j => `<option value="${j}">`).join('')}</datalist></label>`; })()}
+          ${fld('วันที่', 'date', s.date, '', 'date', true)}
         </div>
       </section>
 
@@ -215,6 +215,7 @@
       mo.oninput = () => { s.model = mo.value.trim(); saveDraft(); }; }
     { const ji = host.querySelector('#ts-jph'); ji.oninput = () => { const v = U().num(ji.value); s.jph = v > 0 ? v : ''; host.querySelector('#ts-takt').textContent = v > 0 ? U().fmt(3600 / v) + ' วิ' : '—'; saveDraft(); }; }
     host.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.value; if (inp.dataset.f === 'station') renderSwct(); saveDraft(); });
+    host.querySelectorAll('#ts-s-info input, #ts-s-info select').forEach(x => x.addEventListener('input', () => { if (host.querySelector('.req-err')) markMissing(missingJob()); }));
     host.querySelector('#ts-back').onclick = async () => {
       if (isDirty() && !(await U().ask('ยังไม่ได้บันทึก Time Study นี้ — ออกโดยไม่บันทึก? (ร่างยังเก็บไว้ในเครื่อง กู้คืนได้จากหน้ารายการ)', [], { ok: 'ออก (เก็บร่างไว้)', cancel: 'อยู่ต่อ' }))) return;
       leave(); renderList();
@@ -281,9 +282,27 @@
     host.querySelectorAll('#ts-save, #ts-addrow, #ts-aitype, .ai-take, .ai-take-blank, .r-del, #ts-ai, #ts-ai-top, #ts-ergo-ai, #ts-mark, #ts-lap, #ts-undo, .r-type button, #ts-frames-btn, #ts-sound, #ts-sound-els').forEach(b => { b.disabled = true; });
   }
 
-  function fld(label, key, val, ph, type) {
+  function fld(label, key, val, ph, type, req) {
     const { esc } = U();
-    return `<label class="field"><span>${esc(label)}</span><input data-f="${key}" ${type ? `type="${type}"` : ''} value="${esc(val)}" placeholder="${esc(ph || '')}"></label>`;
+    return `<label class="field"><span>${esc(label)}${req ? '<b class="req" aria-hidden="true"> *</b>' : ''}</span><input data-f="${key}" ${type ? `type="${type}"` : ''}${req ? ' aria-required="true"' : ''} value="${esc(val)}" placeholder="${esc(ph || '')}"></label>`;
+  }
+  // ข้อมูลงานที่ต้องกรอกครบก่อนบันทึก (เจ้าของกำหนด): รหัสสถานี ชื่องาน ผู้ปฏิบัติงาน รุ่นรถ Target JPH วันที่
+  function missingJob() {
+    const e = editing || {}, miss = [];
+    const blank = v => !String(v == null ? '' : v).trim();
+    const pick = q => host.querySelector(q);
+    if (blank(e.station)) miss.push(pick('[data-f="station"]'));
+    if (blank(e.name)) miss.push(pick('[data-f="name"]'));
+    if (blank(e.operator)) miss.push(pick('[data-f="operator"]'));
+    if (blank(e.model)) { const ms = pick('#ts-model'); miss.push(ms && ms.value === '__other' ? pick('#ts-model-other') : ms); }
+    if (!(U().num(e.jph) > 0)) miss.push(pick('#ts-jph'));
+    if (blank(e.date)) miss.push(pick('[data-f="date"]'));
+    return miss.filter(Boolean);
+  }
+  function markMissing(list) {
+    host.querySelectorAll('.field .field-err.req-err').forEach(x => x.remove());
+    host.querySelectorAll('.field [aria-required="true"].bad, #ts-model-other.bad').forEach(x => { x.classList.remove('bad'); x.removeAttribute('aria-invalid'); });
+    list.forEach(x => { x.classList.add('bad'); x.setAttribute('aria-invalid', 'true'); const fl = x.closest('.field'); if (fl && !fl.querySelector('.req-err')) fl.insertAdjacentHTML('beforeend', '<small class="field-err req-err">ต้องกรอกช่องนี้</small>'); });
   }
 
   function onFile(e) {
@@ -1061,8 +1080,8 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     if (lk && !(await U().ask(`สถานี ${lk.station} ส่ง OIS แล้ว — การแก้รอบนี้ไม่เปลี่ยน OIS ที่ส่ง (ใช้ค่าตอนส่ง) · บันทึกต่อ?`, [], { ok: 'บันทึกต่อ', cancel: 'ยกเลิก' }))) return;
     const badSec = host.querySelector('.r-sec.bad');
     if (badSec) { badSec.focus(); U().toast('เวลาบางแถวไม่ถูกต้อง (ต้องเป็นตัวเลข 0 ขึ้นไป) — แก้ช่องที่ขึ้นสีแดงก่อนบันทึก', 6000); return; }
-    const st = host.querySelector('[data-f="station"]');
-    if (!String(editing.station || editing.name || '').trim()) { st.classList.add('bad'); st.setAttribute('aria-invalid', 'true'); const fl = st.closest('.field'); if (fl && !fl.querySelector('.field-err')) fl.insertAdjacentHTML('beforeend', '<small class="field-err" role="alert">กรอกรหัสสถานีหรือชื่องานก่อนบันทึก</small>'); st.focus(); U().toast('กรอกรหัสสถานีหรือชื่องานก่อนบันทึก', 6000); return; }
+    const miss = missingJob(); markMissing(miss);
+    if (miss.length) { miss[0].scrollIntoView({ block: 'center' }); miss[0].focus(); U().toast('กรอกข้อมูลงานให้ครบก่อนบันทึก' + ` (${miss.length})`, 6000); return; }
     if (untyped() && !(await U().ask(`มี ${untyped()} แถวที่ยังไม่ระบุประเภท (VA/NNVA/NVA) — แถวเหล่านี้จะนับใน CT แต่ไม่นับใน VA% · บันทึกต่อ?`, [], { ok: 'บันทึกต่อ', cancel: 'กลับไประบุประเภท' }))) { host.querySelector('.r-type.need')?.focus(); return; }
     if (noWaste() && !(await U().ask('มีแถว NVA ที่ยังไม่ระบุความสูญเปล่า (8 waste) — บันทึกต่อ?' + ` (${noWaste()})`, [], { ok: 'บันทึกต่อ', cancel: 'กลับไประบุ' }))) { const w0 = [...host.querySelectorAll('.r-waste')].find(x => !x.hidden && !x.value); if (w0) w0.focus(); return; }
     const t = U().totals(editing.elements);
@@ -1070,8 +1089,6 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     const es = easeSummary(editing.elements);
     editing.ease = { avg: U().round1(es.avg * 10) / 10, t: es.dims.t, u: es.dims.u, v: es.dims.v, w: es.dims.w };
     editing.station = String(editing.station || editing.name || '').trim();
-    if (!editing.station) { U().toast('กรอกรหัสสถานีหรือชื่องานก่อนบันทึก'); return; }
-    if (!editing.name) editing.name = editing.station;
     const G = D().group; const prev = D().listStudies().find(x => x.id === editing.id); const oldKey = prev ? G.key(prev) : '';
     // store ONLY values (strip any transient fields); video never stored
     D().upsert('studies', editing);
