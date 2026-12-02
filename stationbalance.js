@@ -85,14 +85,15 @@
     host.querySelectorAll('.sb-model-edit').forEach(b => b.onclick = async () => {
       const list = D().listStations().filter(r => lineKey(r) === b.dataset.key); if (!list.length) return;
       const cur = D().modelLabel(list[0]), M = D().MODELS;
-      const res = await U().ask('เปลี่ยนรุ่นของไลน์นี้' + ` (${list.length})`, [
+      const res = await U().ask('รุ่นและ Target JPH ของไลน์นี้' + ` (${list.length})`, [
         { name: 'm', label: 'รุ่นรถ (Model)', value: M.includes(cur) ? cur : '__other', options: M.map(m => ({ value: m, label: m })).concat([{ value: '__other', label: 'อื่นๆ (ระบุ)' }]) },
-        { name: 'o', label: 'ถ้าเลือก "อื่นๆ" ระบุรุ่น', value: M.includes(cur) ? '' : cur }], { ok: 'เปลี่ยนรุ่น' });
+        { name: 'o', label: 'ถ้าเลือก "อื่นๆ" ระบุรุ่น', value: M.includes(cur) ? '' : cur },
+        { name: 'j', label: 'Target JPH (คัน/ชม.)', value: String(U().num(list[0].jph) || ''), options: D().JPHS().map(j => ({ value: String(j), label: j + ' JPH · TAKT ' + U().fmt(3600 / j) + ' วิ' })) }], { ok: 'บันทึก' });
       if (!res) return;
       const label = (res.m === '__other' ? res.o : res.m || '').trim(); if (!label) { U().toast('ยังไม่ได้ระบุรุ่น'); return; }
-      const sp = D().splitModel(label);
-      list.forEach(r => { r.model = sp.model; r.submodel = sp.submodel; D().upsert('stations', r); });
-      U().toast('เปลี่ยนรุ่นแล้ว' + ` (${label} · ${list.length})`); render(host);
+      const sp = D().splitModel(label), jph = U().num(res.j);
+      list.forEach(r => { r.model = sp.model; r.submodel = sp.submodel; if (jph > 0) r.jph = jph; D().upsert('stations', r); });
+      U().toast('เปลี่ยนรุ่นแล้ว' + ` (${label}${jph > 0 ? ' · ' + jph + ' JPH' : ''} · ${list.length})`); render(host);
     });
     if (can) {
       const eb = host.querySelector('#sb-edit'); if (eb) eb.onclick = () => { editMode = !editMode; editSnap = editMode ? JSON.stringify(D().listStations()) : null; render(host); };
@@ -170,7 +171,7 @@
     const rowsHtml = list.map(r => stationRow(r, can)).join('');
     return `<section class="panel sb-group" data-key="${esc(key)}">
       <div class="sb-grouphead">
-        <div>${team ? `<span class="muted">${esc(team)} · </span>` : ''}<span class="sb-model">${esc(model)}</span>${submodel && submodel !== '-' ? ` · ${esc(L('sub'))} <b>${esc(submodel)}</b>` : ''}${D().canEdit() ? ` <button type="button" class="linklike sb-model-edit" data-key="${esc(key)}">เปลี่ยนรุ่น</button>` : ''}</div>
+        <div>${team ? `<span class="muted">${esc(team)} · </span>` : ''}<span class="sb-model">${esc(model)}</span>${submodel && submodel !== '-' ? ` · ${esc(L('sub'))} <b>${esc(submodel)}</b>` : ''}${D().canEdit() ? ` <button type="button" class="linklike sb-model-edit" data-key="${esc(key)}">รุ่น / JPH</button>` : ''}</div>
         <div class="sb-grouphead-r">${list.length} ${esc(unitN(list.length))} · ${esc(L('max'))} <b style="color:${loadColor(max)}">${max > 100 ? '▲ ' : ''}${fmt(max)}%</b>
           <button class="sb-line-swct" type="button" data-key="${esc(key)}">${esc(L('swct'))}</button></div>
       </div>

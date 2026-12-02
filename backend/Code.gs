@@ -90,7 +90,10 @@ function listRows(name) {
     for (var c = 0; c < header.length; c++) obj[header[c]] = values[i][c];
     out.push(obj);
   }
-  return out;
+  // แถวซ้ำ id เดียวกัน (จากบันทึกพร้อมกันในอดีต) → ส่งเฉพาะฉบับที่แก้ล่าสุด
+  var best = {}, order = [];
+  out.forEach(function (o) { var k = o && o.id; if (!k) { order.push(o); return; } if (!best[k]) { best[k] = o; order.push(k); } else if ((Number(o.updatedAt) || 0) > (Number(best[k].updatedAt) || 0)) best[k] = o; });
+  return order.map(function (k) { return typeof k === 'string' ? best[k] : k; });
 }
 
 function upsertRow(name, rec) {
@@ -109,12 +112,16 @@ function upsertRow(name, rec) {
     return rec;
   }
   var idCol = header.indexOf('id');
-  var data = sh.getDataRange().getValues();
-  for (var r = 1; r < data.length; r++) {
-    if (data[r][idCol] === rec.id) { sh.getRange(r + 1, 1, 1, row.length).setValues([row]); return rec; }
-  }
-  sh.appendRow(row);
-  return rec;
+  // ล็อกกันบันทึกพร้อมกันแล้วได้ 2 แถว id เดียวกัน · ถ้ามีแถวซ้ำอยู่แล้ว เขียนทับแถวแรกและลบแถวที่เหลือ
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var data = sh.getDataRange().getValues(), hits = [];
+    for (var r = 1; r < data.length; r++) if (data[r][idCol] === rec.id) hits.push(r + 1);
+    if (!hits.length) { sh.appendRow(row); return rec; }
+    sh.getRange(hits[0], 1, 1, row.length).setValues([row]);
+    for (var k = hits.length - 1; k >= 1; k--) sh.deleteRow(hits[k]);
+    return rec;
+  } finally { lock.releaseLock(); }
 }
 
 function deleteRow(name, id) {

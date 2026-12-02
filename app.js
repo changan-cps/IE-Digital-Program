@@ -152,6 +152,7 @@
   }
   // รุ่นรถที่ใช้ในโรงงาน · "C857 EV" → รุ่น C857 / รุ่นย่อย EV · เลือก "อื่นๆ" แล้วพิมพ์เองได้
   const MODELS = ['C857 EV', 'C857 REEV', 'PHEV', 'B216'];
+  const JPHS = () => [...new Set([20, 22, 24, 26, 28, 30].concat(listStations().map(r => num(r.jph)).filter(x => x > 0)))].sort((a, b) => a - b);   // ตัวเลือก Target JPH
   const splitModel = label => { const t = String(label || '').trim().replace(/\s+/g, ' '); const i = t.indexOf(' '); return i < 0 ? { model: t, submodel: '' } : { model: t.slice(0, i), submodel: t.slice(i + 1) }; };
   const modelLabel = r => [r && r.model, r && r.submodel].filter(x => x && x !== '-').join(' ');
   function flowFromStation(code, opt) {
@@ -161,10 +162,11 @@
     const out = { stationRows: 0, stationCreated: false, job: 'kept' };
     const rows = listStations().filter(r => String(r.station || '').trim().toLowerCase() === k);
     const pm = agg.latest.model ? splitModel(agg.latest.model) : null;   // รุ่นที่เลือกไว้ใน Time Study รอบล่าสุด
-    if (rows.length) rows.forEach(r => { r.ct = agg.ctMax; r.rounds = agg.n; if (pm && pm.model) { r.model = pm.model; r.submodel = pm.submodel; } upsert('stations', r); out.stationRows++; });
+    const pj = num(agg.latest.jph) > 0 ? num(agg.latest.jph) : 0;   // Target JPH ที่เลือกใน Time Study รอบล่าสุด
+    if (rows.length) rows.forEach(r => { r.ct = agg.ctMax; r.rounds = agg.n; if (pm && pm.model) { r.model = pm.model; r.submodel = pm.submodel; } if (pj) r.jph = pj; upsert('stations', r); out.stationRows++; });
     else {
       const last = listStations().slice(-1)[0];
-      upsert('stations', { id: uid(), model: pm && pm.model ? pm.model : last ? last.model : 'B216', submodel: pm && pm.model ? pm.submodel : last ? last.submodel : 'EV', station: label, jph: last ? last.jph : 22, ct: agg.ctMax, rounds: agg.n, ois: '', oisDesc: agg.latest.name && agg.latest.name !== label ? agg.latest.name : '' });
+      upsert('stations', { id: uid(), model: pm && pm.model ? pm.model : last ? last.model : 'B216', submodel: pm && pm.model ? pm.submodel : last ? last.submodel : 'EV', station: label, jph: pj || (last ? last.jph : 22), ct: agg.ctMax, rounds: agg.n, ois: '', oisDesc: agg.latest.name && agg.latest.name !== label ? agg.latest.name : '' });
       out.stationCreated = true; out.stationRows = 1;
     }
     const mr = maxRoundOf(k);
@@ -942,7 +944,7 @@
     util: { $, $$, uid, esc, ud, num, round1, fmt, TYPES, totals, toast, ask, dateTxt },
     applyShell,
     data: {
-      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, approvalChip, savingStatus, MODELS, splitModel, modelLabel, patchRec, allRecs,
+      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, approvalChip, savingStatus, MODELS, JPHS, splitModel, modelLabel, patchRec, allRecs,
       group: { key: gkey, roundsOf, aggregate, flow: flowFromStation },
       advise, balance, RULES,
       approval: { get: () => (store.approval = store.approval || {}), save: () => persist() },
