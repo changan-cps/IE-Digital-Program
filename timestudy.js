@@ -99,7 +99,7 @@
     if (can) wireBatch();
     const dg = host.querySelector('#ts-draft-go'); if (dg) dg.onclick = () => { const d = readDraft(); if (!d) return renderList(); editing = d.s; snaps.set(editing, ''); laps = []; renderEditor(); scrollTo(0, 0); U().toast('กู้คืนร่างแล้ว — วิดีโอไม่ถูกเก็บในร่าง ถ้าจะจับเวลาต่อให้เลือกไฟล์วิดีโอเดิมอีกครั้ง', 7000); };
     const dd = host.querySelector('#ts-draft-drop'); if (dd) dd.onclick = async () => { if (await U().ask('ทิ้งร่าง Time Study นี้? ข้อมูลในร่างจะหายถาวร', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { dropDraft(); renderList(); } };
-    host.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = structuredClone(D().listStudies().find(s => s.id === b.dataset.edit)); renderEditor(); scrollTo(0, 0); });
+    host.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = structuredClone(D().listStudies().find(s => s.id === b.dataset.edit)); renderEditor(); scrollTo(0, 0); autoCheck(); });
     host.querySelectorAll('[data-round]').forEach(b => b.onclick = () => { editing = newRound(D().listStudies().find(s => s.id === b.dataset.round)); renderEditor(); scrollTo(0, 0); });
     host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const s = D().listStudies().find(x => x.id === b.dataset.del); const k = s ? G.key(s) : '';
@@ -534,7 +534,7 @@
   }
   function wireDrafts(root) {
     root.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { const d = aiDrafts().find(x => x.id === b.dataset.aid); if (!d) return renderList();
-      editing = structuredClone(d.s); openAiDraft = d.id; if (d.sug) setSuggestions(d.sug); renderEditor(); scrollTo(0, 0);
+      editing = structuredClone(d.s); openAiDraft = d.id; if (d.sug) setSuggestions(d.sug); renderEditor(); scrollTo(0, 0); if (!d.sug) autoCheck();
       U().toast(batch && batch.running ? 'ร่างจาก AI — ตรวจแล้วกด “บันทึกค่า” · คลิปที่เหลือยังวิเคราะห์ต่อ กลับมาที่รายการเพื่อดูความคืบหน้า' : 'ร่างจาก AI — ตรวจ element เวลา และประเภท แล้วกด “บันทึกค่า”', 6000); });
     root.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
   }
@@ -703,6 +703,22 @@
     if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
     let n = 0; editing.elements.forEach(e => { const g = map[e.id]; if (g) { aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
     return n;
+  }
+  const autoChecked = new Set();
+  async function autoCheck() {
+    const ed = editing;
+    if (!ed || !ed.aiDraft || autoChecked.has(ed.id) || !window.CPS.sheet.configured() || (submittedFor(ed) && unlockedId !== ed.id)) return;
+    if (aiSugFor === ed.id && aiSug.size) return;
+    autoChecked.add(ed.id);
+    const btn = host.querySelector('#ts-aitype'), label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'AI กำลังตรวจประเภทซ้ำ…'; }
+    try {
+      const map = await classifyList(ed.elements, ed.station || ed.name);
+      if (editing !== ed) return;
+      const n = setSuggestions(map); renderTable();
+      if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000);
+    } catch (e) { /* ตรวจไม่สำเร็จ — กดปุ่ม "AI เสนอประเภท" เองได้ */ }
+    finally { const b2 = host.querySelector('#ts-aitype'); if (b2 && editing === ed) { b2.disabled = false; b2.textContent = label || b2.textContent; } }
   }
   async function aiTypes() {
     if (aiTypeBusy || !editing) return;
@@ -1048,6 +1064,6 @@
     handsSum: study => handsSummary((study && study.elements) || [], '')
   };
   function showFor(q) { tsQuery = q || ''; window.CPS.showTab('timestudy'); }
-  function openId(id) { const s0 = D().listStudies().find(x => x.id === id); if (!s0) return false; window.CPS.showTab('timestudy'); editing = structuredClone(s0); laps = []; render(document.getElementById('tab-timestudy')); scrollTo(0, 0); return true; }
+  function openId(id) { const s0 = D().listStudies().find(x => x.id === id); if (!s0) return false; window.CPS.showTab('timestudy'); editing = structuredClone(s0); laps = []; render(document.getElementById('tab-timestudy')); scrollTo(0, 0); autoCheck(); return true; }
   window.CPSTimeStudy = { render, charts, isDirty, leave, showFor, openId, currentId: () => (editing ? editing.id || 'new' : null) };
 })();
