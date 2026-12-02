@@ -10,7 +10,7 @@
   const XLSX_CDN = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 
   function loadScript(src) {
-    return new Promise((ok, fail) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => fail(new Error('load')); document.head.appendChild(e); });
+    return new Promise((ok, fail) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); const er = new Error('load'); er.net = true; fail(er); }; document.head.appendChild(e); });
   }
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   const monthOf = s => {
@@ -105,15 +105,23 @@
     a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     a.download = ('Cycle-Time_' + [sc.workshop, sc.group, sc.team].filter(Boolean).join('-') + '_' + year).replace(/[\\/:*?"<>|\s]+/g, '_') + '.xlsx';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    U().toast('ดาวน์โหลดไฟล์ Excel แล้ว' + ` (${rows.length})`);
+    U().toast('ดาวน์โหลดไฟล์ Excel แล้ว' + ` · ${rows.length} ` + 'สถานี');
   }
 
-  async function open() {
-    const yNow = new Date().getFullYear();
+  let busy = false;
+  async function open(btn) {
+    if (busy) return;
+    const yNow = new Date().getFullYear(), th = !window.CPSDashI18n || window.CPSDashI18n.lang === 'th';
     const ys = [...new Set(D().listStudies().map(s => monthOf(s).y).concat([yNow]))].filter(y => y > 2000).sort((a, b) => b - a);
-    const res = await U().ask('Export Cycle Time รายเดือน (Excel)', [{ name: 'y', label: 'ปี', value: String(yNow), options: ys.map(y => ({ value: String(y), label: String(y) })) }], { ok: 'ดาวน์โหลด' });
+    const res = await U().ask('Export Cycle Time รายเดือน (Excel)', [{ name: 'y', label: 'ปี', value: String(yNow), options: ys.map(y => ({ value: String(y), label: th ? `${y + 543} (${y})` : String(y) })) }],
+      { ok: 'ดาวน์โหลด', note: 'ทุกสถานีในพื้นที่นี้ · CT 12 เดือน · เดือนที่ไม่ได้จับเวลาใช้ค่าเดือนก่อน' });
     if (!res) return;
-    try { await exportXlsx(+res.y); } catch (e) { U().toast('สร้างไฟล์ไม่สำเร็จ — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่', 6000); }
+    busy = true;
+    const t = btn && btn.querySelector('.sb-xct-t'), old = t ? t.textContent : '';
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); if (t) t.textContent = 'กำลังสร้างไฟล์…'; }
+    try { await exportXlsx(+res.y); }
+    catch (e) { U().toast(e && e.net ? 'โหลดตัวสร้างไฟล์ไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่' : 'สร้างไฟล์ไม่สำเร็จ — ลองใหม่อีกครั้ง', 6000); }
+    finally { busy = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); if (t) t.textContent = old; } }
   }
 
   window.CPSExportCT = { open, build };

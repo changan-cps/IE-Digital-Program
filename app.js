@@ -563,7 +563,7 @@
     opt = opt || {};
     return new Promise(res => {
       const d = document.createElement('dialog');
-      d.innerHTML = `<form method="dialog" class="dlg"><div class="dlg-head"><h2>${esc(title)}</h2></div>${fields.map(f => f.options
+      d.innerHTML = `<form method="dialog" class="dlg"><div class="dlg-head"><h2>${esc(title)}</h2></div>${opt.note ? `<p class="dlg-note">${esc(opt.note)}</p>` : ''}${fields.map(f => f.options
         ? `<label>${esc(f.label)}<select name="${f.name}">${f.options.map(o => `<option value="${esc(o.value)}"${f.value === o.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`
         : `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" autocomplete="off" value="${esc(f.value || '')}"></label>`).join('')}
         <div class="dlg-actions"><button value="cancel" class="ghost">${esc(opt.cancel || 'ยกเลิก')}</button><button value="ok" class="${opt.danger ? 'danger' : 'primary'}">${esc(opt.ok || 'ตกลง')}</button></div></form>`;
