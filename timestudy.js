@@ -966,7 +966,7 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
       <td data-l="วินาที"><input class="r-sec" type="number" min="0" step="0.1" inputmode="decimal"></td>
       <td class="r-x" data-l="ก้าว"><input class="r-steps" type="number" min="0" step="1" inputmode="numeric" title="จำนวนก้าวเดิน (AI ประมาณให้ แก้ได้)"></td>
       <td class="c-type" data-l="ประเภท"><div class="r-type seg" role="radiogroup" tabindex="-1" aria-label="ประเภท แถว ${i + 1}">${TYPES.map(ty => `<button type="button" role="radio" data-ty="${ty.k}" style="--c:${ty.color}">${ty.k}</button>`).join('')}</div></td>
-      <td class="r-x" data-l="แบบงาน"><select class="r-kind">${KINDS.map(k => `<option value="${k[0]}">${k[1]}</option>`).join('')}</select></td>
+      <td class="r-x" data-l="แบบงาน"><select class="r-kind" aria-label="แบบงาน · แถว ${i + 1}">${KINDS.map(k => `<option value="${k[0]}">${k[1]}</option>`).join('')}</select></td>
       <td class="r-x" data-l="เครื่อง (วิ)"><input class="r-mach" type="number" min="0" step="0.1" inputmode="decimal" title="เวลาที่เครื่องจักร/หุ่นยนต์ทำงานเองต่อจากขั้นนี้"></td>
       <td class="c-ease r-x" data-l="ความง่าย (1–5)"><details class="ease-pop"><summary aria-label="ความง่าย แถว ${i + 1}"><span class="ease-chips">${DIMS.map(d => `<i data-k="${d.k}" title="${d.label}">–</i>`).join('')}</span><b class="r-sum"></b></summary>
         <div class="ease-pop-body">${DIMS.map(d => `<label><span>${d.label}</span><select class="r-dim" data-k="${d.k}"><option value="">–</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}${d.r[n] ? ' · ' + d.r[n] : ''}</option>`).join('')}</select></label>`).join('')}<small class="muted">ระดับที่ไม่มีคำอธิบาย: รอเกณฑ์จากโรงงาน</small></div></details></td>
@@ -985,7 +985,7 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     const checkSec = () => { const bad = sec.validity.badInput || (sec.value !== '' && !(parseFloat(sec.value) >= 0)); sec.classList.toggle('bad', bad); sec.setAttribute('aria-invalid', bad); return !bad; };
     sec.oninput = () => { e.sec = checkSec() ? sec.value : ''; refreshMetrics(); };
     const type = tr.querySelector('.r-type');
-    type.insertAdjacentHTML('afterend', `<select class="r-waste" aria-label="ความสูญเปล่าแบบไหน แถว ${i + 1}"><option value="">— ความสูญเปล่าแบบไหน —</option>${WASTES.map(w => `<option value="${w[0]}">${w[1]}</option>`).join('')}</select>`);
+    type.insertAdjacentHTML('afterend', `<select class="r-waste" aria-label="ความสูญเปล่าแบบไหน · แถว ${i + 1}"><option value="">— ความสูญเปล่าแบบไหน —</option>${WASTES.map(w => `<option value="${w[0]}">${w[1]}</option>`).join('')}</select>`);
     const ws = tr.querySelector('.r-waste'); ws.value = e.type === 'NVA' ? (e.waste || '') : '';
     ws.onchange = () => { if (ws.value) e.waste = ws.value; else delete e.waste; wsSug(); refreshMetrics(); saveDraft(); };
     const wsSug = () => { const old = tr.querySelector('.waste-sug'); if (old) old.remove(); const k = e.type === 'NVA' && !e.waste ? wasteFromKind(e) : '';

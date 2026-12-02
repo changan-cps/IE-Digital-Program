@@ -909,3 +909,11 @@ details.wf-panel{overflow:clip}
 .help-gloss dt.help-hit{background:#e8f1fb;border-radius:4px}
 .waste-sug{display:block;font-size:12px;margin-top:4px;padding:2px 0}
 .sb-model-edit{font-size:13px;margin-left:8px;padding:2px 4px}
+.lb-conseq{flex:1 1 100%;margin:0 0 2px;font-size:13px;color:var(--muted)}
+.lb-conseq.bad{color:#c0392b;font-weight:600}
+.help-gloss dt.help-hit,.help-gloss dd.help-hit{background:#e8f1fb;box-shadow:inset 3px 0 0 var(--blue);border-radius:4px;padding-left:8px}
+.help-list{margin:0;padding-left:18px;display:grid;gap:2px}
+.help-list.help-2col{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));column-gap:16px}
+.help-gloss dd p{margin:6px 0 0}
+html.bi .ease-pop-body{width:340px}
+@media(max-width:560px){ .help-gloss{grid-template-columns:1fr} .help-gloss dd{margin-bottom:8px} }

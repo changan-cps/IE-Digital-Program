@@ -279,7 +279,12 @@
       const use = el('button', 'ghost', noValid ? 'คืนค่า CT เดิม' : 'ใช้ข้อเสนอของระบบ'); use.onclick = () => { applyProp(); lb.saved = false; saveRec(); render(); };
       if (noValid) use.title = 'ไม่มีการย้ายงานที่ใช้ได้ — ปุ่มนี้คืนค่า CT หลังปรับเป็นค่าเดิมของทุกสถานี';
       const ok = el('button', 'primary', '');
+      const conseq = el('p', 'lb-conseq'); row.appendChild(conseq);
+      const lineN = () => 1 + D().listStations().filter(p => p.id !== r.id && p.model === r.model && p.submodel === r.submodel && p.team === r.team && p.group === r.group && p.workshop === r.workshop && !(p.wf && p.wf.approval && p.wf.approval.submitted)).length;
+      const aftNow = it => num(it.locked ? it.ct : (lb.rows[it.id] != null ? lb.rows[it.id] : it.ct));
       refreshOk = () => { const nm = !prop.moves.length && !items.some(manualOf);
+        const oT = takt ? all.filter(it => aftNow(it) > takt + 0.05).length : 0;   // ผลที่จะเกิด อยู่ในแถบปุ่มที่ติดขอบจอ (มือถือไม่ต้องเลื่อนหา)
+        conseq.textContent = 'ใช้กับทั้งไลน์:' + ` ${lineN()} ` + 'สถานี' + ' · ' + (oT ? 'ยังเกิน TAKT' + ` ${oT} ` + 'สถานี' : 'ไม่มีสถานีเกิน TAKT'); conseq.classList.toggle('bad', oT > 0);
         ok.textContent = nm ? (lb.saved ? '✓ ยืนยันอีกครั้ง (ไม่มีการย้ายงาน)' : '✓ ยืนยัน (ไม่มีการย้ายงาน)') : (lb.saved ? '✓ ยืนยัน Line Balance อีกครั้ง' : '✓ ยืนยัน Line Balance');
         if (nm) ok.title = 'ไม่มีการย้ายงาน — ยืนยันเพื่อบันทึกว่าไลน์นี้คงงานเดิม แล้วตรวจร่าง OIS ในขั้น 5'; else ok.removeAttribute('title'); };
       refreshOk();

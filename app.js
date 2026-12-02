@@ -435,7 +435,7 @@
       if (td && table) {
         const th = table.querySelectorAll('thead th, tr:first-child th')[td.cellIndex];
         const col = th ? th.textContent.trim() : '';
-        const tr = td.parentElement, rowNo = tr.querySelector('.idx') ? tr.querySelector('.idx').textContent.trim() : (tr.rowIndex || '');
+        const tr = td.parentElement, rowNo = tr.querySelector('.idx') ? (tr.querySelector('.idx').textContent.match(/\d+/) || [''])[0] : (tr.rowIndex || '');
         name = [col || name, rowNo ? 'แถว ' + rowNo : ''].filter(Boolean).join(' · ');
       }
       if (!name) { const f = el.closest('.field, .dlg label, .panel'); const h = f && f.querySelector('span, h2, b'); name = h ? h.textContent.trim() : ''; }
@@ -515,7 +515,9 @@
   }
   // คู่มือย่อ (ปุ่ม ? บนแถบบน)
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.help-i[data-help]'); if (!b) return; e.preventDefault(); openHelp();
-    const t = document.getElementById(b.dataset.help); if (t) { t.scrollIntoView({ block: 'start' }); t.classList.add('help-hit'); setTimeout(() => t.classList.remove('help-hit'), 1600); } });
+    const t = document.getElementById(b.dataset.help); if (!t) return;
+    document.querySelectorAll('#help-dlg .help-hit').forEach(x => x.classList.remove('help-hit'));   // หัวข้อที่ลิงก์มา: แถบสีค้างไว้จนปิดคู่มือ
+    [t, t.nextElementSibling].forEach(x => x && x.classList.add('help-hit')); setTimeout(() => t.scrollIntoView({ block: 'start' }), 60); });
   function openHelp() {
     let d = $('#help-dlg');
     if (!d) {
@@ -539,8 +541,8 @@
         <dt>สีสถานะ</dt><dd>แดง = เกิน TAKT/ค่าผิด/ทำต่อไม่ได้ · ส้ม = รออนุมัติหรือข้อมูลไม่ตรงล่าสุด · เทาเข้ม = ใกล้เพดาน · ฟ้า = ข้อเสนอ (รวมผลจาก AI) หรือถึงตาคุณ · เขียว = ผ่าน</dd>
         <dt>เพดานภาระ</dt><dd>ภาระสูงสุดที่ยอมให้แต่ละสถานีตอนเกลี่ยงาน (% ของ TAKT เช่น 90%) เผื่อไว้ไม่ให้ชน TAKT</dd>
         <dt>คะแนนความง่าย</dt><dd>1 = ยากสุด, 5 = ง่ายสุด · ≤ 3 = จุดต้องปรับปรุง</dd>
-        <dt id="help-types">ประเภทขั้นตอน (เกณฑ์โรงงาน)</dt><dd>เดินหรือหันตัวไปหยิบของ = NVA · เคลื่อนไหวเกินจำเป็น · เข็นรถหรือขนชิ้นงานในสถานี = NVA · ขนย้าย · ตรวจ ทำเครื่องหมาย สแกน = NNVA · วางหรือจัดตำแหน่งชิ้นส่วนบนรถ = VA · หยิบในระยะเอื้อม = NNVA</dd>
-        <dt id="help-waste">8 ความสูญเปล่า (ระบุในแถว NVA)</dt><dd>รอคอย · เคลื่อนไหวเกินจำเป็น · ขนย้าย · กระบวนการเกินจำเป็น · ของเสีย/งานแก้ · ของค้าง/สต็อกเกิน · ผลิตเกิน · ไม่ใช้ศักยภาพคน — ระบบเสนอค่าเริ่มต้นจากแบบงาน (รอ → รอคอย, เดิน → เคลื่อนไหว) แถว NVA ที่ยังไม่ระบุจะนับไว้ในแถบสรุป</dd>
+        <dt id="help-types">ประเภทขั้นตอน (เกณฑ์โรงงาน)</dt><dd><ul class="help-list"><li>เดินหรือหันตัวไปหยิบของ → NVA (เคลื่อนไหวเกินจำเป็น)</li><li>เข็นรถหรือขนชิ้นงานในสถานี → NVA (ขนย้าย)</li><li>ตรวจ ทำเครื่องหมาย สแกน → NNVA</li><li>หยิบในระยะเอื้อม → NNVA</li><li>วางหรือจัดตำแหน่งชิ้นส่วนบนรถ → VA</li></ul></dd>
+        <dt id="help-waste">8 ความสูญเปล่า (ระบุในแถว NVA)</dt><dd><ul class="help-list help-2col"><li>รอคอย</li><li>เคลื่อนไหวเกินจำเป็น</li><li>ขนย้าย</li><li>กระบวนการเกินจำเป็น</li><li>ของเสีย / งานแก้</li><li>ของค้าง / สต็อกเกิน</li><li>ผลิตเกิน</li><li>ไม่ใช้ศักยภาพคน</li></ul><p>ระบบเสนอค่าเริ่มต้นจากแบบงาน (รอ → รอคอย, เดิน → เคลื่อนไหวเกินจำเป็น)</p><p>แถว NVA ที่ยังไม่ระบุจะนับไว้ในแถบสรุป</p></dd>
         <dt id="help-batch">AI หลายคลิป</dt><dd>Time Study → “🎬 AI วิเคราะห์หลายคลิป” เลือกวิดีโอได้หลายไฟล์ ใส่รหัสสถานี AI ทำครั้งละ 3 คลิป · คลิปไม่ถูกอัปโหลด (ส่งภาพนิ่ง เสียงเครื่องมือวิเคราะห์ในเครื่อง) · แต่ละคลิปเป็นร่าง 1 รอบใน “ร่างจาก AI รอตรวจ” เปิดตรวจได้ทันทีที่คลิปนั้นเสร็จ แล้วกดบันทึกเอง</dd>
         <dt id="help-check">AI ตรวจประเภทซ้ำ</dt><dd>หลังแยก element จากวิดีโอ AI อีกตัวอ่านชื่อขั้นตอนตรวจประเภทซ้ำให้อัตโนมัติ แถวที่เห็นต่างขึ้นกล่องสีฟ้า กด “ใช้” ถ้าเห็นด้วย · ขั้นตอนชุดเดิมไม่ส่งซ้ำ (ประหยัดเครดิต)</dd>
         <dt id="help-walls">สถานีที่ส่ง OIS แล้ว / ลดได้ใน Kaizen เท่านั้น</dt><dd>ในขั้น 4 สถานีที่ส่ง OIS แล้วเป็นผนัง ย้ายงานเข้าออกไม่ได้ · สถานีที่ระบบเกลี่ยแล้วยังเกิน TAKT ต้องลดงานใน Kaizen ของสถานีนั้น ช่อง CT จึงถูกล็อก พร้อมลิงก์ไปที่ขั้นตอนของสถานีนั้น</dd></dl>
@@ -548,6 +550,7 @@
         <div class="dlg-actions"><button type="button" class="primary" data-close>ปิด</button></div></div>`;
       document.body.appendChild(d);
       d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+      d.addEventListener('close', () => d.querySelectorAll('.help-hit').forEach(x => x.classList.remove('help-hit')));
     }
     d.showModal();
   }
