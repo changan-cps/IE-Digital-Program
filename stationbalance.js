@@ -368,7 +368,7 @@
     const studies = D().listStudies();
     const key = (r.ois || r.station || '').toLowerCase().trim();
     const G = D().group; const agg = G.aggregate(G.roundsOf(r.station));
-    if (agg) { r.ct = agg.ctMax; r.rounds = agg.n; D().upsert('stations', r); render(host); U().toast(`ดึง CT สูงสุดจาก ${agg.n} รอบแล้ว`); return; }
+    if (agg) { r.ct = agg.ctMax; r.rounds = agg.n; D().upsert('stations', r); render(host); U().toast('ดึง CT สูงสุดจาก Time Study แล้ว' + ` (${agg.n})`); return; }
     let match = studies.find(s => (s.name || '').toLowerCase().trim() === key || (s.name || '').toLowerCase().includes((r.station || '').toLowerCase()));
     if (!match && studies.length) {
       const a = await U().ask('ดึง CT จาก Time Study', [{ name: 'sid', label: 'เลือก Time Study', options: studies.map(s => ({ value: s.id, label: `${s.name || 'ไม่มีชื่อ'} (CT ${U().fmt(s.ct)} วิ)` })) }]);

@@ -149,7 +149,7 @@
       const nTg = TDIMS.filter(([dk]) => tg[dk] && tg[dk].ai).length;
       j.aiSuggestAt = Date.now();
       observe(); suggest(); targets();
-      U().toast(`AI เสนอ ${nObs.length} ข้อสังเกต · ${nSug.length} ข้อเสนอ · ${nTg} เป้าหมาย (แถวสีฟ้า) — กด “ใช้” ที่แถวที่เห็นด้วย แล้วกดบันทึก`, 8000);
+      U().toast('ข้อเสนอของ AI อยู่ในแถวสีฟ้า — กด “ใช้” ที่แถวที่เห็นด้วย แล้วกดบันทึก' + ` (${nObs.length} · ${nSug.length} · ${nTg})`, 8000);
     } catch (e) { U().toast('AI ร่างไม่สำเร็จ: ' + e.message); }
     aiBusy = false; btn.disabled = false; btn.textContent = label;
   }
@@ -351,7 +351,7 @@
       </div>
       <div class="compare">${cmp('ก่อน', b, Math.max(b.ct, a.ct, 1))}${has ? cmp('หลัง', a, Math.max(b.ct, a.ct, 1)) : ''}</div>
       <div class="legend">${U().TYPES.map(t => `<span><i style="background:${t.color}"></i>${esc(t.label)}</span>`).join('')}</div>
-      <p class="conclusion" translate="no">${esc(conclusion(j, b, a, has, saved, savedPct, wasteCut))}</p>`;
+      <p class="conclusion" translate="no" data-sys>${esc(conclusion(j, b, a, has, saved, savedPct, wasteCut))}</p>`;
   }
   function rc(l, v, c, sub) { return `<div><small>${U().esc(l)}</small><strong${c ? ` style="color:${c}"` : ''}>${v}</strong>${sub ? `<em>${U().esc(sub)}</em>` : ''}</div>`; }
   function cmp(label, t, scale) {

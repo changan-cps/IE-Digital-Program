@@ -103,7 +103,7 @@
     host.querySelectorAll('[data-round]').forEach(b => b.onclick = () => { editing = newRound(D().listStudies().find(s => s.id === b.dataset.round)); renderEditor(); scrollTo(0, 0); });
     host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const s = D().listStudies().find(x => x.id === b.dataset.del); const k = s ? G.key(s) : '';
-      const lk = submittedFor(s); if (lk) { U().toast(`รอบนี้ใช้กับ OIS ของ ${lk.station} ที่ส่งอนุมัติแล้ว — ลบไม่ได้จนกว่าจะถอนการส่งหรือถูกส่งกลับแก้ไข`, 6000); return; }
+      const lk = submittedFor(s); if (lk) { U().toast('รอบนี้ใช้กับ OIS ที่ส่งอนุมัติแล้ว — ลบไม่ได้จนกว่าจะถอนการส่งหรือถูกส่งกลับแก้ไข' + ` (${lk.station})`, 6000); return; }
       D().removeUndo('studies', b.dataset.del, 'ลบรอบจับเวลาแล้ว', () => { if (k) G.flow(k, { noCreate: true }); renderList(); });   // ลบ/เลิกทำ ไม่สร้างงานวิเคราะห์ใหม่
     });
     const q = host.querySelector('#ts-q'); if (q) { const run = () => { const v = q.value.trim().toLowerCase(); host.querySelectorAll('.ts-group').forEach(g => g.hidden = !!v && !g.textContent.toLowerCase().includes(v)); }; q.oninput = run; q.value = tsQuery; run(); q.addEventListener('input', () => tsQuery = q.value); }
@@ -391,7 +391,7 @@
     for (const e of soundEvents) { push(t, e.start, '', 'NNVA'); push(e.start, e.end, `ใช้เครื่องมือ ${++k}`, 'VA'); t = e.end; }
     push(t, dur, '', 'NNVA');
     editing.elements = out; renderEditor();
-    U().toast(`แบ่งได้ ${out.length} ช่วงจากเสียง — ตั้งชื่อขั้นตอนและตรวจประเภทต่อ`);
+    U().toast('แบ่งช่วงจากเสียงแล้ว — ตั้งชื่อขั้นตอนและตรวจประเภทต่อ' + ` (${out.length})`);
   }
   // แปลงเสียงเป็น WAV 8 kHz โมโน (สำหรับถอดเสียงพูดเท่านั้น)
   async function speechWav(buf, maxSec) {
@@ -658,7 +658,7 @@
     const blank = diff.filter(e => !e.type);
     if (!diff.length) { bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false;
-    bar.innerHTML = `<span><b>AI</b> เสนอประเภทต่างจากที่เลือก ${diff.length} แถว${blank.length ? ` (ยังไม่ระบุ ${blank.length} แถว)` : ''} — ตรวจแล้วกด “ใช้” ทีละแถว</span>${blank.length ? `<button type="button" class="ghost ai-take-blank">ใช้กับแถวที่ยังไม่ระบุ (${blank.length})</button>` : ''}<button type="button" class="linklike ai-sug-hide">ซ่อนข้อเสนอ</button>`;
+    bar.innerHTML = `<span><b>AI</b> <span>เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว</span> (${diff.length})</span>${blank.length ? `<button type="button" class="ghost ai-take-blank"><span>ใช้กับแถวที่ยังไม่ระบุ</span> (${blank.length})</button>` : ''}<button type="button" class="linklike ai-sug-hide">ซ่อนข้อเสนอ</button>`;
     const tb = bar.querySelector('.ai-take-blank'); if (tb) tb.onclick = () => { blank.forEach(e => { takeSug(e, aiSug.get(e.id)); aiSug.delete(e.id); }); renderTable(); saveDraft(); };
     bar.querySelector('.ai-sug-hide').onclick = () => { aiSug.clear(); renderTable(); };
   }
@@ -668,14 +668,14 @@
     const list = editing.elements; list.forEach(e => { if (!e.id) e.id = U().uid(); });
     const els = list.map((e, i) => ({ i, name: String(e.name || '').trim(), sec: U().num(e.sec), steps: U().num(e.steps), kind: kindOf(e) })).filter(x => x.name);
     if (!els.length) { U().toast('ใส่ชื่อขั้นตอนก่อน แล้วค่อยให้ AI เสนอประเภท'); return; }
-    aiTypeBusy = true; const btn = host.querySelector('#ts-aitype'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังดู ' + els.length + ' ขั้นตอน…';
+    aiTypeBusy = true; const btn = host.querySelector('#ts-aitype'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังดูขั้นตอน…' + ` (${els.length})`;
     try {
       const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: editing.station || editing.name || '', elements: els });
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
       let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { const g = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
       renderTable();
-      U().toast(n ? `AI เสนอประเภทต่างจากที่เลือก ${n} แถว — ตรวจแล้วกด “ใช้” ทีละแถว` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
+      U().toast(n ? 'AI เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว' + ` (${n})` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
     } catch (e) { U().toast('AI เสนอประเภทไม่สำเร็จ: ' + e.message); }
     aiTypeBusy = false; btn.disabled = false; btn.textContent = label;
   }

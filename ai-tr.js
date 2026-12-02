@@ -11,7 +11,7 @@
   const textOf = el => el.textContent.replace(/\s+/g, ' ').trim();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* เต็ม/ปิดไว้ — ใช้ในหน่วยความจำต่อ */ } }
   function eligible(el) {
-    if (el.closest('svg,select,option,button,textarea,.ai-tr,[contenteditable],#gate,#login,dialog')) return false;
+    if (el.closest('svg,select,option,button,textarea,.ai-tr,[contenteditable],#gate,#login,dialog,[data-sys]')) return false;   // data-sys = ข้อความที่ระบบสร้าง (มีครบทุกภาษาแล้ว)
     if (el.parentElement && el.parentElement.closest('[translate="no"]')) return false;   // ตกแต่งเฉพาะชั้นนอกสุด
     if (el.querySelector('input,select,textarea,button')) return false;
     const t = textOf(el);

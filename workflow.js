@@ -389,7 +389,7 @@
       const res = await window.CPS.sheet.call({ action: 'aioischeck' }, body);
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       o.aiCheck = { at: Date.now(), items: res.items || [] }; saveRec(); render();
-      U().toast(o.aiCheck.items.length ? `AI พบ ${o.aiCheck.items.length} จุดที่ควรดู — อ่านในขั้น 5` : 'AI ไม่พบจุดที่น่าห่วง');
+      U().toast(o.aiCheck.items.length ? 'AI พบจุดที่ควรดู — อ่านในขั้น 5' + ` (${o.aiCheck.items.length})` : 'AI ไม่พบจุดที่น่าห่วง');
     } catch (e) { U().toast('AI ตรวจไม่สำเร็จ: ' + e.message); btn.disabled = false; btn.textContent = label; }
     aiOisBusy = false;
   }
@@ -448,7 +448,7 @@
     const av0 = D().approvalOf(wf()), fp = av0.firstPending;
     if (FLOWS.indexOf(f) !== fp) { U().toast('อนุมัติตามลำดับ — รอ ' + FLOWS[fp].name + ' ก่อน'); return; }
     const sn = ssoName(), w0 = wf(), ci = (w0.approval && w0.approval.ct) || D().ctInfo(rec());
-    if (sn) { const d0 = FLOWS.find(x => x.key !== flowKey && av0.valid[x.key] && w0.approval.flows[x.key].by === sn); if (d0) { U().toast(`${sn} อนุมัติ ${d0.name} ไปแล้ว — คนเดียวกันอนุมัติได้ฝ่ายเดียว`); return; } }
+    if (sn) { const d0 = FLOWS.find(x => x.key !== flowKey && av0.valid[x.key] && w0.approval.flows[x.key].by === sn); if (d0) { U().toast('คนนี้อนุมัติฝ่ายอื่นไปแล้ว — คนเดียวกันอนุมัติได้ฝ่ายเดียว' + ` (${sn} · ${d0.name})`); return; } }
     const what = `${w0.newOis ? w0.newOis.code + ' · ' + (w0.newOis.steps || []).length + ' ขั้นตอน · ' : ''}CT ${ci.src === 'after' ? U().fmt(ci.before) + ' → ' : ''}${U().fmt(ci.ct)} วิ`;
     let prev = {}, err = '';
     for (;;) {
