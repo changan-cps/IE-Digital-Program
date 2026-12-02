@@ -523,10 +523,10 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'help-dlg'; d.className = 'help-dlg';
       d.innerHTML = `<div class="dlg"><div class="dlg-head"><h2>วิธีใช้ CPS IE Studio</h2><button type="button" class="ghost dlg-x" data-close aria-label="ปิด">✕</button></div>
-        <ol class="help-steps"><li><b>Time Study</b> — เลือกวิดีโอ กด “มาร์คจุดเริ่ม” แล้วกด “ตัดจบขั้นตอน (Lap)” ทุกครั้งที่จบขั้นตอน เลือก VA / NNVA / NVA ให้ทุกแถว แล้วบันทึก</li>
+        <ol class="help-steps"><li><b>แดชบอร์ด</b> — ดูแนวโน้ม CT, VA และ Line Balance Rate และดาวน์โหลดรายงาน PPT</li>
+        <li><b>Time Study</b> — เลือกวิดีโอ กด “มาร์คจุดเริ่ม” แล้วกด “ตัดจบขั้นตอน (Lap)” ทุกครั้งที่จบขั้นตอน เลือก VA / NNVA / NVA ให้ทุกแถว แล้วบันทึก</li>
         <li><b>สมดุลสถานี</b> — ดูภาระงานเทียบ TAKT ของทุกสถานี กด “→ ขั้นตอน” เพื่อทำ Workflow 6 ขั้นของสถานีนั้น</li>
-        <li><b>วิเคราะห์งาน</b> — เทียบ Before / After เลือกสถานีให้ตรงกับ Time Study แล้วระบบจะดึงคะแนนมาให้</li>
-        <li><b>แดชบอร์ด</b> — ดูแนวโน้ม CT, VA และ Line Balance Rate และดาวน์โหลดรายงาน PPT</li></ol>
+        <li><b>วิเคราะห์งาน</b> — เทียบ Before / After เลือกสถานีให้ตรงกับ Time Study แล้วระบบจะดึงคะแนนมาให้</li></ol>
         <p><b>คีย์ลัด</b> Space ตัดจบขั้นตอน · M มาร์คจุดเริ่ม · P เล่น/หยุด · Z ย้อน Lap · ← → ทีละ 0.1 วินาที · Ctrl+S บันทึก</p>
         <p><b>สูตร</b> Line Balance Rate = ΣCT ÷ (จำนวนสถานี × CT สูงสุด) × 100 · TAKT = 3600 ÷ JPH</p>
         <dl class="help-gloss"><dt>CT ที่ใช้</dt><dd>CT ของสถานีที่ทุกหน้าใช้: After ของงานวิเคราะห์ (ถ้ามี) → CT สูงสุดจาก Time Study → ค่าที่กรอกเอง</dd>

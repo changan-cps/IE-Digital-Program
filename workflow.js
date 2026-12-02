@@ -54,7 +54,7 @@
       { n: 2, t: 'วิเคราะห์งาน', done: st.s2 },
       { n: 3, t: 'ยืนยันปรับปรุง', done: st.s3 },
       { n: 4, t: 'Line Balance', done: st.s4 },
-      { n: 5, t: 'OIS ใหม่', done: st.s5 },
+      { n: 5, t: 'ตรวจ OIS ใหม่', done: st.s5 },
       { n: 6, t: 'ส่งอนุมัติ', done: st.s6 },
     ];
     const ended = st.s3 && w.improve === false, over = loadOf(r) > 100;

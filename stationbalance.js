@@ -72,8 +72,8 @@
       <div class="sb-summary">
         ${sumCard(L('n'), rows.length, unitN(rows.length))}
         ${sumCard(L('max'), (allMax > 100 ? '▲ ' : '') + fmt(allMax) + '%', '', loadColor(allMax))}
-        ${(() => { const oS = rows.filter(r => loadPct(r) > 100); return sumCard(L('over'), oS.length, unitN(oS.length) + (oS.length ? ' · ' + oS.slice(0, 3).map(r => r.station).join(', ') : ''), oS.length ? '#c0392b' : ''); })()}
-        ${(() => { const adv = rows.filter(r => D().statusOf(r).key === 'decide' && loadPct(r) <= 100); const nOver = rows.filter(r => loadPct(r) > 100).length; if (!adv.length) return ''; return sumCard(L('adv'), adv.length, unitN(adv.length) + (adv.length ? ' · ' + adv.slice(0, 3).map(r => r.station).join(', ') : '') + (nOver ? ' · ' + L('advExcl') : ''), adv.length ? '#9a5b00' : ''); })()}
+        ${(() => { const oS = rows.filter(r => loadPct(r) > 100); return sumCard(L('over'), oS.length, unitN(oS.length), oS.length ? '#c0392b' : '', oS.slice(0, 3).map(r => r.station)); })()}
+        ${(() => { const adv = rows.filter(r => D().statusOf(r).key === 'decide' && loadPct(r) <= 100); const nOver = rows.filter(r => loadPct(r) > 100).length; if (!adv.length) return ''; return sumCard(L('adv'), adv.length, unitN(adv.length) + (nOver ? ' · ' + L('advExcl') : ''), adv.length ? '#9a5b00' : '', adv.slice(0, 3).map(r => r.station)); })()}
       </div>
       ${!rows.length ? `<div class="blank">ยังไม่มีข้อมูลสถานี${can ? ' — กด “＋ เพิ่มสถานี”' : ''}</div>`
         : Object.keys(groups).sort().map(k => groupBlock(k, groups[k], can && editMode)).join('')}`;
@@ -164,8 +164,8 @@
       <ul class="sb-inbox-list">${items.map(x => `<li class="${mine && x.f && x.f.key === mine ? 'mine' : ''}"><b translate="no">${esc(x.r.station)}</b> ${x.r.wf.newOis ? `<span class="muted" translate="no">${esc(x.r.wf.newOis.code)}</span> · ` : ''}${x.r.wf.approval.ct ? `<span>CT ${x.r.wf.approval.ct.before ? U().fmt(x.r.wf.approval.ct.before) + ' → ' : ''}${U().fmt(x.r.wf.approval.ct.ct)} วิ</span> · ` : ''}${D().approvalChip(x.r.wf, { dept: true, dots: true })}${mine && x.f && x.f.key === mine ? ' <span class="adv prog">ถึงตาคุณ</span>' : ''}<button type="button" class="ghost wf-open" data-wf="${esc(x.r.id)}" aria-label="${esc(L('step'))} ${esc(x.r.station)}">${esc(L('step'))}</button></li>`).join('')}</ul></details>`;
   }
   function openWorkflow(id, opt) { window.CPS.showTab('stations'); const h = host || document.getElementById('tab-stations'); window.CPSWorkflow.open(id, h, () => render(h), Object.assign({ top: true }, opt)); }
-  function sumCard(label, val, unit, color) {
-    return `<div class="stat"><small>${U().esc(label)}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + U().esc(unit) : ''}</em></strong></div>`;
+  function sumCard(label, val, unit, color, codes) {
+    return `<div class="stat"><small>${U().esc(label)}</small><strong${color ? ` style="color:${color}"` : ''}>${val}<em>${unit ? ' ' + U().esc(unit) : ''}</em></strong>${codes && codes.length ? `<small class="stat-codes" translate="no">${codes.map(x => `<span>${U().esc(x)}</span>`).join(', ')}</small>` : ''}</div>`;
   }
 
   function groupBlock(key, list, can) {
