@@ -38,6 +38,8 @@
         if (inM.length) carry = Math.max(...inM.map(s => totals(s.elements).ct));
         months.push(m > lastM || carry == null ? null : { v: round1(carry), measured: inM.length > 0 });
       }
+      // เดือนปัจจุบัน = CT สถานีที่ใช้ทุกหน้า (After ของ Kaizen > Time Study สูงสุด > ค่าที่กรอกเอง) ให้ตรงกับ Yamazumi
+      if (year === now.getFullYear() && lastM >= 1) { const cur = num(D().ctOf(r)); if (cur > 0) months[lastM - 1] = { v: round1(cur), measured: true }; }
       const latest = rounds[rounds.length - 1];
       return {
         model, zone: r.group || r.team || '', code: String(r.station).trim(),
