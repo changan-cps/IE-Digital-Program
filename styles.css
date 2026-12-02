@@ -919,3 +919,7 @@ html.bi .ease-pop-body{width:340px}
 @media(max-width:560px){ .help-gloss{grid-template-columns:1fr} .help-gloss dd{margin-bottom:8px} }
 .field .req{color:#c0392b;font-weight:600}
 .dlg-note{margin:0 0 12px;color:var(--muted);font-size:14px}
+.tb-job{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px}
+.tb-job .field{margin:0}
+.tb-jobro{margin:0 0 10px;font-size:14px;color:var(--muted)}
+@media(max-width:560px){ .tb-job{grid-template-columns:1fr} }

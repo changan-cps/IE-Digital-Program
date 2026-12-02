@@ -523,6 +523,8 @@
   function batchHtml() {
     if (!batch) return '';
     const { esc } = U(), run = batch.running, its = batch.items, need = its.filter(x => !String(x.station || '').trim()).length;
+    const needJob = [!String(batch.model || '').trim() ? 'รุ่นรถ' : '', !(U().num(batch.jph) > 0) ? 'Target JPH' : ''].filter(Boolean);
+    const M = D().MODELS, mOther = !!batch.model && !M.includes(batch.model) || batch.mOther;
     return `<section class="panel ts-batch" id="ts-batch"><div class="panelhead"><h2>🎬 AI วิเคราะห์หลายคลิป <button type="button" class="help-i" data-help="help-batch" aria-label="วิธีใช้ AI หลายคลิป">ⓘ</button></h2>${run ? '' : '<button type="button" class="linklike" id="tb-close">ปิด</button>'}</div>
       <div class="tb-body">
         <p class="hint"><span>เลือกวิดีโอได้หลายไฟล์ · คลิปไม่ถูกอัปโหลด — ส่งภาพนิ่งคลิปละไม่เกิน 40 ภาพ · ผลแต่ละคลิปเป็นร่าง 1 รอบ เปิดตรวจได้ทันทีที่คลิปนั้นเสร็จ</span> · AI ×${BATCH_PAR}</p>
@@ -530,12 +532,16 @@
           <label><input type="checkbox" id="tb-speech"${batch.speech ? ' checked' : ''}> <span>ใช้เสียงพูดบรรยายในคลิป (ส่งเสียงให้ Gemini ถอดความ)</span></label></div>`}
         ${run ? '' : `<div class="tb-pick"><label class="filebtn ghost">＋ เลือกวิดีโอ<input id="tb-files" class="vh" type="file" accept="video/*" multiple></label>
           <label class="field tb-all"><span>สถานีของทุกคลิป</span><input id="tb-all" list="tb-codes" placeholder="เช่น GA-CAA-01" value="${esc(batch.all || '')}"></label></div>`}
+        ${run ? `<p class="tb-jobro">รุ่นรถ <b>${esc(batch.model)}</b> · Target JPH <b>${esc(batch.jph)}</b> (TAKT ${U().fmt(3600 / U().num(batch.jph))} วิ) — ใช้กับทุกคลิป</p>` : `<div class="tb-job">
+          <label class="field"><span>รุ่นรถของทุกคลิป<b class="req" aria-hidden="true"> *</b></span><select id="tb-model" aria-required="true"><option value="">— เลือกรุ่น —</option>${M.map(m => `<option value="${esc(m)}"${m === batch.model && !mOther ? ' selected' : ''}>${esc(m)}</option>`).join('')}<option value="__other"${mOther ? ' selected' : ''}>อื่นๆ (ระบุ)</option></select>
+            <input id="tb-model-other" placeholder="ระบุรุ่น เช่น C857 PHEV" value="${mOther ? esc(batch.model || '') : ''}"${mOther ? '' : ' hidden'} style="margin-top:6px"></label>
+          <label class="field"><span>Target JPH ของทุกคลิป<b class="req" aria-hidden="true"> *</b> · TAKT <b id="tb-takt">${U().num(batch.jph) > 0 ? U().fmt(3600 / U().num(batch.jph)) + ' วิ' : '—'}</b></span><input id="tb-jph" type="number" min="1" step="1" inputmode="numeric" list="tb-jph-list" aria-required="true" value="${esc(batch.jph || '')}" placeholder="เช่น 22"><datalist id="tb-jph-list">${D().JPHS().map(j => `<option value="${j}">`).join('')}</datalist></label></div>`}
         <datalist id="tb-codes">${stationCodes().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
         ${its.length ? `<ol class="tb-list">${its.map(x => `<li data-id="${x.id}" class="tb-${x.st}"><span class="tb-file" translate="no">${esc(x.name)}</span><small>${x.dur ? x.dur.toFixed(0) + ' วิ' : ''}</small>
           <input class="tb-st" list="tb-codes" value="${esc(x.station || '')}" placeholder="รหัสสถานี" aria-label="รหัสสถานีของ ${esc(x.name)}"${run || x.st === 'done' ? ' disabled' : ''}>
           <span class="tb-state">${esc(ST_TXT[x.st] || '')}${x.msg ? ` <small>${esc(x.msg)}</small>` : ''}</span>${x.draftId && aiDrafts().some(d => d.id === x.draftId) ? `<button type="button" class="ghost tb-open" data-aid="${x.draftId}">เปิดตรวจ</button>` : ''}${x.station && submittedFor({ station: x.station, name: x.station }) ? '<small class="tb-lock">🔒 <span>สถานีนี้ส่ง OIS แล้ว — ร่างจะเปิดแบบล็อก ต้องกด “แก้รอบนี้ต่อ” ก่อนบันทึก</span></small>' : ''}
           ${run || x.st === 'done' ? '' : '<button type="button" class="r-del tb-del" aria-label="เอาคลิปนี้ออก">✕</button>'}</li>`).join('')}</ol>` : '<p class="muted">ยังไม่ได้เลือกวิดีโอ</p>'}
-        ${its.some(x => x.st !== 'done') ? `<div class="wf-btnrow"><button type="button" class="primary" id="tb-go"${run || !its.length || need ? ' disabled' : ''}>${run ? 'AI กำลังวิเคราะห์…' : `ส่งให้ AI วิเคราะห์ ${its.filter(x => x.st !== 'done').length} คลิป`}</button>${need && !run ? `<small class="muted">ใส่รหัสสถานีให้ครบก่อน (ขาด ${need} คลิป)</small>` : ''}</div>` : ''}
+        ${its.some(x => x.st !== 'done') ? `<div class="wf-btnrow"><button type="button" class="primary" id="tb-go"${run || !its.length || need || needJob.length ? ' disabled' : ''}>${run ? 'AI กำลังวิเคราะห์…' : `ส่งให้ AI วิเคราะห์ ${its.filter(x => x.st !== 'done').length} คลิป`}</button>${need && !run ? `<small class="muted">ใส่รหัสสถานีให้ครบก่อน (ขาด ${need} คลิป)</small>` : ''}${needJob.length && !run ? `<small class="muted">${esc(needJob.length > 1 ? 'เลือกรุ่นรถและใส่ Target JPH ก่อน' : needJob[0] === 'รุ่นรถ' ? 'เลือกรุ่นรถก่อน' : 'ใส่ Target JPH ก่อน')}</small>` : ''}</div>` : ''}
       </div></section>`;
   }
   function aiDraftsHtml() {
@@ -564,12 +570,17 @@
     root.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
   }
   function wireBatch() {
-    const ob = host.querySelector('#ts-batch-open'); if (ob) ob.onclick = () => { if (!batch) batch = { items: [], running: false, all: '', sound: true, speech: false }; renderList(); const p = host.querySelector('#ts-batch'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    const ob = host.querySelector('#ts-batch-open'); if (ob) ob.onclick = () => { if (!batch) { const s0 = D().listStations()[0] || {}; batch = { items: [], running: false, all: '', sound: true, speech: false, model: D().modelLabel(s0) || '', jph: U().num(s0.jph) > 0 ? U().num(s0.jph) : '' }; } renderList(); const p = host.querySelector('#ts-batch'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     wireDrafts(host);
     if (!batch) return;
     const cl = host.querySelector('#tb-close'); if (cl) cl.onclick = () => { batch = null; renderList(); };
     const so = host.querySelector('#tb-sound'); if (so) so.onchange = () => { batch.sound = so.checked; };
     const sp = host.querySelector('#tb-speech'); if (sp) sp.onchange = () => { batch.speech = sp.checked; };
+    { const ms = host.querySelector('#tb-model'), mo = host.querySelector('#tb-model-other'), ji = host.querySelector('#tb-jph');
+      const goState = () => { const g = host.querySelector('#tb-go'); if (g) renderList(); };
+      if (ms) ms.onchange = () => { const o = ms.value === '__other'; batch.mOther = o; mo.hidden = !o; batch.model = o ? mo.value.trim() : ms.value; if (o) mo.focus(); else goState(); };
+      if (mo) mo.onchange = () => { batch.model = mo.value.trim(); goState(); };
+      if (ji) { ji.oninput = () => { const v = U().num(ji.value); batch.jph = v > 0 ? v : ''; host.querySelector('#tb-takt').textContent = v > 0 ? U().fmt(3600 / v) + ' วิ' : '—'; }; ji.onchange = goState; } }
     const all = host.querySelector('#tb-all'); if (all) all.onchange = () => { batch.all = all.value.trim(); batch.items.forEach(x => { if (x.st !== 'done' && (!x.station || x.auto)) { x.station = batch.all; x.auto = true; } }); renderList(); };
     const fi = host.querySelector('#tb-files'); if (fi) fi.onchange = async () => {
       const files = [...fi.files].filter(f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|avi)$/i.test(f.name));
@@ -613,7 +624,7 @@
       const els = raw.map(({ e, a, b }) => ({ id: U().uid(), name: String(e.name || ''), sec: Math.round((b - a) * 10) / 10, type: ok.includes(e.type) ? e.type : 'NNVA', waste: okWaste(e.type, e.waste),
         t: s15(e.t), u: s15(e.u), v: s15(e.v), w: s15(e.w), steps: Math.max(0, Math.round(U().num(e.steps))), note: '', ai: true }));
       if (!els.length) throw new Error('AI ไม่พบ element');
-      const st = blank(); st.station = x.station; st.name = x.station; st.elements = els; st.aiDraft = true; st.aiVideoTyped = true;
+      const st = blank(); st.station = x.station; st.name = x.station; st.elements = els; st.aiDraft = true; st.aiVideoTyped = true; st.model = batch.model; st.jph = batch.jph;
       const handsB = res.hands ? applyHands(els, raw.map(o => o.e)) : 0;
       if (res.ergo) { st.ergo.risk = ['low', 'medium', 'high'].includes(res.ergo.risk) ? res.ergo.risk : ''; st.ergo.notes = String(res.ergo.notes || ''); }
       if (!handsB) upd('hands');
