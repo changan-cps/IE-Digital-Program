@@ -133,7 +133,7 @@
         <div class="field-grid">
           ${fld('รหัสสถานี (ใช้รวมรอบจับเวลา)', 'station', s.station || '', 'เช่น CA-05A', '', true)}
           ${fld('ชื่องาน / กระบวนการ', 'name', s.name, 'เช่น ประกอบฝาปั๊ม', '', true)}
-          ${fld('ผู้ปฏิบัติงาน', 'operator', s.operator, '', '', true)}
+          ${fld('ผู้ปฏิบัติงาน', 'operator', s.operator)}
           ${(() => { const M = D().MODELS, cur = s.model || '', other = !!cur && !M.includes(cur);
             return `<label class="field"><span>รุ่นรถ (Model)<b class="req" aria-hidden="true"> *</b></span><select id="ts-model" aria-required="true"><option value="">— เลือกรุ่น —</option>${M.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('')}<option value="__other"${other ? ' selected' : ''}>อื่นๆ (ระบุ)</option></select>
               <input id="ts-model-other" placeholder="ระบุรุ่น เช่น C857 PHEV" value="${other ? esc(cur) : ''}"${other ? '' : ' hidden'} style="margin-top:6px"></label>`; })()}
@@ -286,14 +286,13 @@
     const { esc } = U();
     return `<label class="field"><span>${esc(label)}${req ? '<b class="req" aria-hidden="true"> *</b>' : ''}</span><input data-f="${key}" ${type ? `type="${type}"` : ''}${req ? ' aria-required="true"' : ''} value="${esc(val)}" placeholder="${esc(ph || '')}"></label>`;
   }
-  // ข้อมูลงานที่ต้องกรอกครบก่อนบันทึก (เจ้าของกำหนด): รหัสสถานี ชื่องาน ผู้ปฏิบัติงาน รุ่นรถ Target JPH วันที่
+  // ข้อมูลงานที่ต้องกรอกครบก่อนบันทึก (เจ้าของกำหนด): รหัสสถานี ชื่องาน รุ่นรถ Target JPH วันที่
   function missingJob() {
     const e = editing || {}, miss = [];
     const blank = v => !String(v == null ? '' : v).trim();
     const pick = q => host.querySelector(q);
     if (blank(e.station)) miss.push(pick('[data-f="station"]'));
     if (blank(e.name)) miss.push(pick('[data-f="name"]'));
-    if (blank(e.operator)) miss.push(pick('[data-f="operator"]'));
     if (blank(e.model)) { const ms = pick('#ts-model'); miss.push(ms && ms.value === '__other' ? pick('#ts-model-other') : ms); }
     if (!(U().num(e.jph) > 0)) miss.push(pick('#ts-jph'));
     if (blank(e.date)) miss.push(pick('[data-f="date"]'));
