@@ -67,6 +67,7 @@
     host.innerHTML = `
       <div class="page-head"><div><h1>วิเคราะห์งาน</h1></div>
         <div class="head-btns"><button id="an-back" class="ghost">← กลับ</button><button id="an-ai" class="ghost">🤖 AI ร่างข้อเสนอ</button><button id="an-print" class="ghost">พิมพ์/PDF</button><button id="an-save" class="primary">บันทึก</button></div></div>
+      <section id="an-report" class="panel"></section>
       <section class="panel"><div class="panelhead"><h2>ข้อมูลงาน</h2></div>
         <div class="field-grid">
           ${fld('ชื่องาน', 'name', j.name, 'เช่น ประกอบฝาปั๊ม')}
@@ -82,7 +83,6 @@
         <div id="ph-before"></div>
         <div id="ph-after"></div>
       </div>
-      <section id="an-report" class="panel"></section>
       <section id="an-obs" class="panel"></section>
       <section id="an-4m" class="panel"></section>
       <section id="an-target" class="panel"></section>
@@ -169,6 +169,19 @@
     el.querySelector('.ai-all').onclick = () => { list.forEach(o => { delete o.pending; }); redraw(); };
     el.querySelector('.ai-none').onclick = () => { for (let i = list.length - 1; i >= 0; i--) if (list[i].pending) list.splice(i, 1); redraw(); };
   }
+  // ส่วนรอง (ข้อสังเกต / 4M1E / คะแนน / อบรม) พับได้ · จำสถานะต่อเครื่อง · เปิดเองเมื่อมีแถว AI หรือคำเตือน
+  const FOLDK = 'cps-ie-anfold';
+  function foldSt() { try { return JSON.parse(localStorage.getItem(FOLDK) || '{}') || {}; } catch (e) { return {}; } }
+  function fold(el) {
+    const h = el.querySelector('.panelhead h2'); if (!h) return;
+    const k = el.id, st = foldSt(), must = !!el.querySelector('.ai-row, .ai-sug, .g-warn, .g-err');
+    const open = must || st[k] === 1;
+    el.classList.add('an-fold'); el.classList.toggle('folded', !open);
+    h.innerHTML = `<button type="button" class="fold-t" aria-expanded="${open}" aria-controls="${k}">${h.innerHTML}</button>`;
+    const set = o => { el.classList.toggle('folded', !o); h.firstChild.setAttribute('aria-expanded', o); const v = foldSt(); v[k] = o ? 1 : 0; try { localStorage.setItem(FOLDK, JSON.stringify(v)); } catch (e) {} };
+    h.firstChild.onclick = () => set(el.classList.contains('folded'));
+    el.querySelectorAll('.panelhead .add, .panelhead .pull').forEach(b => b.addEventListener('click', () => set(true)));   // เพิ่มแถว = เปิดให้เห็น
+  }
   function aiRow(tr, o, list, redraw) {
     if (!o.pending) return;
     tr.classList.add('ai-row');
@@ -197,6 +210,7 @@
         tb.appendChild(tr);
       });
     }
+    fold(el);
     el.querySelector('.add').onclick = () => { list.push({ id: U().uid(), item: '', now: '', effect: '' }); observe(); };
     aiBulk(el, list, observe);
   }
@@ -255,7 +269,7 @@
         tr.querySelector('.ai-drop').onclick = () => { delete row.ai; targets(); };
       }
     });
-    srcLine();
+    srcLine(); fold(el);
     el.querySelector('.pull').onclick = () => {
       const e = matchStudyEase();
       if (!e) { U().toast('ไม่พบ Time Study ชื่อเดียวกับงานนี้ที่มีคะแนนแล้ว'); return; }
@@ -292,6 +306,7 @@
         tb.appendChild(tr);
       });
     }
+    fold(el);
     el.querySelector('.add').onclick = () => { list.push({ id: U().uid(), cat: 'method', text: '', prio: 'P1' }); suggest(); };
     aiBulk(el, list, suggest);
   }
@@ -361,13 +376,13 @@
         ${rc('CT หลัง', has ? fmt(a.ct) + ' วิ' : '—')}
         ${rc('ลดเวลาได้', has ? fmt(saved) + ' วิ' : '—', saved > 0 ? svCol : saved < 0 ? '#c0392b' : '', has ? fmt(savedPct) + '% · ' + sv.label + (sv.redo ? ' · ↺ ต้องอนุมัติใหม่ ' + sv.redo : '') : '')}
         ${rc('VA%', fmt(b.vaPct) + '%' + (has ? ' → ' + fmt(a.vaPct) + '%' : ''), '#15856b')}
-        ${rc('NVA (สูญเปล่า) ก่อน → หลัง', has ? fmt(b.NVA) + ' → ' + fmt(a.NVA) + ' วิ' : '—', has ? (a.NVA < b.NVA ? '#15856b' : a.NVA > b.NVA ? '#c0392b' : '') : '')}
+        ${rc('NVA (สูญเปล่า) ก่อน → หลัง', has ? fmt(b.NVA) + ' → ' + fmt(a.NVA) + ' วิ' : '—', has ? (a.NVA < b.NVA ? '#15856b' : a.NVA > b.NVA ? '#c0392b' : '') : '', '', has && Math.abs(wasteCut) > 0.05 ? { cls: wasteCut < 0 ? 'bad' : 'good', h: (wasteCut < 0 ? '▲ <span>NVA เพิ่มขึ้น</span> +' : '▼ <span>NVA ลดลง</span> −') + fmt(Math.abs(wasteCut)) + ' <span>วิ</span>' } : null)}
       </div>
       <div class="compare">${cmp('ก่อน', b, Math.max(b.ct, a.ct, 1))}${has ? cmp('หลัง', a, Math.max(b.ct, a.ct, 1)) : ''}</div>
       <div class="legend">${U().TYPES.map(t => `<span><i style="background:${t.color}"></i>${esc(t.label)}</span>`).join('')}</div>
       <p class="conclusion" translate="no" data-sys>${esc(conclusion(j, b, a, has, saved, savedPct, wasteCut))}</p>`;
   }
-  function rc(l, v, c, sub) { return `<div><small>${U().esc(l)}</small><strong${c ? ` style="color:${c}"` : ''}>${v}</strong>${sub ? `<em>${U().esc(sub)}</em>` : ''}</div>`; }
+  function rc(l, v, c, sub, html) { return `<div><small>${U().esc(l)}</small><strong${c ? ` style="color:${c}"` : ''}>${v}</strong>${sub ? `<em>${U().esc(sub)}</em>` : ''}${html ? `<em class="rc-d ${html.cls || ''}">${html.h}</em>` : ''}</div>`; }
   function cmp(label, t, scale) {
     const { fmt } = U();
     const segs = U().TYPES.map(ty => t[ty.k] ? `<i style="width:${(t[ty.k] / (t.ct || 1)) * 100}%;background:${ty.color}"></i>` : '').join('');
@@ -422,6 +437,7 @@
       list.slice().sort((x, y) => (y.month || '').localeCompare(x.month || '')).forEach(r => tb.appendChild(trainRow(list, r)));
       const t = trainTotals(list); el.querySelector('.train-sum').innerHTML = `รวมอบรม <strong>${t.people}</strong> คน · ${t.months} เดือน`;
     }
+    fold(el);
     el.querySelector('.add').onclick = () => { list.push({ id: U().uid(), month: thisMonth(), count: '', trainer: '', topic: '' }); training(); report(); };
   }
   function trainRow(list, r) {

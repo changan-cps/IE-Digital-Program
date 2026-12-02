@@ -73,10 +73,11 @@
         ${sumCard(L('n'), rows.length, unitN(rows.length))}
         ${sumCard(L('max'), (allMax > 100 ? '▲ ' : '') + fmt(allMax) + '%', '', loadColor(allMax))}
         ${(() => { const oS = rows.filter(r => loadPct(r) > 100); return sumCard(L('over'), oS.length, unitN(oS.length) + (oS.length ? ' · ' + oS.slice(0, 3).map(r => r.station).join(', ') : ''), oS.length ? '#c0392b' : ''); })()}
-        ${(() => { const adv = rows.filter(r => D().statusOf(r).key === 'decide' && loadPct(r) <= 100); const nOver = rows.filter(r => loadPct(r) > 100).length; return sumCard(L('adv'), adv.length, unitN(adv.length) + (adv.length ? ' · ' + adv.slice(0, 3).map(r => r.station).join(', ') : '') + (nOver ? ' · ' + L('advExcl') : ''), adv.length ? '#9a5b00' : ''); })()}
+        ${(() => { const adv = rows.filter(r => D().statusOf(r).key === 'decide' && loadPct(r) <= 100); const nOver = rows.filter(r => loadPct(r) > 100).length; if (!adv.length) return ''; return sumCard(L('adv'), adv.length, unitN(adv.length) + (adv.length ? ' · ' + adv.slice(0, 3).map(r => r.station).join(', ') : '') + (nOver ? ' · ' + L('advExcl') : ''), adv.length ? '#9a5b00' : ''); })()}
       </div>
       ${!rows.length ? `<div class="blank">ยังไม่มีข้อมูลสถานี${can ? ' — กด “＋ เพิ่มสถานี”' : ''}</div>`
         : Object.keys(groups).sort().map(k => groupBlock(k, groups[k], can && editMode)).join('')}`;
+    { const ib = host.querySelector('.sb-inbox'); if (ib) ib.ontoggle = () => { try { localStorage.setItem('cps-ie-sbinbox', ib.open ? '1' : '0'); } catch (e) {} }; }
 
     const mf = host.querySelector('#sb-myflow'); if (mf) mf.onchange = () => { try { localStorage.setItem('cps-ie-myflow', mf.value); } catch (e) {} render(host); };
     host.querySelectorAll('.wf-open').forEach(b => b.onclick = () => window.CPSWorkflow.open(b.dataset.wf, host, () => render(host)));
@@ -156,9 +157,11 @@
     const items = pend.map(r => { const av = D().approvalOf(r.wf); const k = av.firstPending; return { r, k, f: FL[k], redo: av.redo, st: D().statusOf(r) }; });
     const n = mine ? items.filter(x => x.f && x.f.key === mine).length : 0;
     const subs = items.map(x => x.st.sub || ''), common = items.length > 1 && subs[0] && subs.every(s => s === subs[0]) ? subs[0] : '';
-    return `<section class="panel sb-inbox"><div class="panelhead"><h2>รออนุมัติ OIS (${items.length})${mine ? ` · ถึงตาฝ่ายคุณ ${n}` : ''}</h2>
-      <label class="sb-myflow">ฝ่ายของฉัน <select id="sb-myflow"><option value="">— ทุกฝ่าย —</option>${FL.map(f => `<option value="${f.key}"${f.key === mine ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
-      <ul class="sb-inbox-list">${items.map(x => `<li class="${mine && x.f && x.f.key === mine ? 'mine' : ''}"><b translate="no">${esc(x.r.station)}</b> ${x.r.wf.newOis ? `<span class="muted" translate="no">${esc(x.r.wf.newOis.code)}</span> · ` : ''}${x.r.wf.approval.ct ? `<span>CT ${x.r.wf.approval.ct.before ? U().fmt(x.r.wf.approval.ct.before) + ' → ' : ''}${U().fmt(x.r.wf.approval.ct.ct)} วิ</span> · ` : ''}${D().approvalChip(x.r.wf, { dept: true, dots: true })}${mine && x.f && x.f.key === mine ? ' <span class="adv prog">ถึงตาคุณ</span>' : ''}<button type="button" class="ghost wf-open" data-wf="${esc(x.r.id)}" aria-label="${esc(L('step'))} ${esc(x.r.station)}">${esc(L('step'))}</button></li>`).join('')}</ul></section>`;
+    let open = mine && n > 0; try { const v = localStorage.getItem('cps-ie-sbinbox'); if (v) open = v === '1'; } catch (e) {}
+    const peek = items.slice(0, 4).map(x => x.r.station).join(', ') + (items.length > 4 ? ' …' : '');
+    return `<details class="panel sb-inbox"${open ? ' open' : ''}><summary class="panelhead"><h2>รออนุมัติ OIS (${items.length})${mine ? ` · ถึงตาฝ่ายคุณ ${n}` : ''}</h2><small class="muted sb-peek" translate="no">${esc(peek)}</small></summary>
+      <div class="sb-inbox-tools"><label class="sb-myflow">ฝ่ายของฉัน <select id="sb-myflow"><option value="">— ทุกฝ่าย —</option>${FL.map(f => `<option value="${f.key}"${f.key === mine ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
+      <ul class="sb-inbox-list">${items.map(x => `<li class="${mine && x.f && x.f.key === mine ? 'mine' : ''}"><b translate="no">${esc(x.r.station)}</b> ${x.r.wf.newOis ? `<span class="muted" translate="no">${esc(x.r.wf.newOis.code)}</span> · ` : ''}${x.r.wf.approval.ct ? `<span>CT ${x.r.wf.approval.ct.before ? U().fmt(x.r.wf.approval.ct.before) + ' → ' : ''}${U().fmt(x.r.wf.approval.ct.ct)} วิ</span> · ` : ''}${D().approvalChip(x.r.wf, { dept: true, dots: true })}${mine && x.f && x.f.key === mine ? ' <span class="adv prog">ถึงตาคุณ</span>' : ''}<button type="button" class="ghost wf-open" data-wf="${esc(x.r.id)}" aria-label="${esc(L('step'))} ${esc(x.r.station)}">${esc(L('step'))}</button></li>`).join('')}</ul></details>`;
   }
   function openWorkflow(id, opt) { window.CPS.showTab('stations'); const h = host || document.getElementById('tab-stations'); window.CPSWorkflow.open(id, h, () => render(h), Object.assign({ top: true }, opt)); }
   function sumCard(label, val, unit, color) {

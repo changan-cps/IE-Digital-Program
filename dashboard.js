@@ -234,7 +234,7 @@
           const sub = nJob ? `<b class="dz-meter" role="img" aria-label="${esc(t('redSplit', fmt(redOk), fmt(redPend), fmt(rest)))}"><i class="ok" style="flex:${redOk}"></i><i class="pend" style="flex:${redPend}"></i><i class="ns" style="flex:${rest}"></i></b>` +
             leg(okV ? 'pend' : 'pend dz-big', 'lgPend', redPend) + leg('ns', 'lgNs', rest) + (nRedo ? `<small class="dz-leg dz-redo">↺ ${esc(t('redoN', nRedo))}</small>` : '') : esc(t('noJobs'));
           const tip = nJob ? [okV ? '' : t('noneOk'), t('redAll', fmt(totRed), nJob)].filter(Boolean).join('\n') : '';
-          return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0', s, sub, okV ? '#15856b' : '', tip); })()}
+          return kpi(t('ctApproved'), okV ? '▼ ' + fmt(redOk) : '0' + (totRed > 0.05 ? `<small class="dz-of"> / ${fmt(totRed)}</small>` : ''), s, sub, okV ? '#15856b' : '', tip); })()}
         ${kpi(I().tn('r_vaAvg'), sumT.ct ? fmt(sumT.VA / sumT.ct * 100) : '—', '%', sumT.ct ? esc(t('r_vaSub')) : '')}
       </div>
       <p class="muted dz-sub">Time Study <b>${nSt}</b> ${esc(t('items'))} (${esc(t('latestData', mode, iCt >= 0 ? B[iCt].st.length : 0))}) · ${esc(t('trained'))} <b>${trained}</b> ${esc(t('people'))}</p>
@@ -491,7 +491,7 @@
       kpis: [
         { label: 'Time Study', value: nStudy + ' ' + t('items'), sub: t('periods', n, mode) },
         { label: tn('r_ctLatest', mode), value: ctL != null ? f(ctL) + ' ' + s : '—', sub: delta },
-        { label: tn('ctApproved'), value: redOk > 0.05 ? '−' + f(redOk) + ' ' + s : '0', sub: nJob ? t('redSplit', f(redOk), f(redPend), f(Math.max(0, totRed - redOk - redPend))) + ' · ' + t('redAll', f(totRed), nJob) : t('noJobs'), color: redOk > 0.05 ? '15856B' : null },
+        { label: tn('ctApproved'), value: redOk > 0.05 ? '−' + f(redOk) + ' ' + s : '0' + (totRed > 0.05 ? ' / ' + f(totRed) + ' ' + s : ''), sub: nJob ? t('redSplit', f(redOk), f(redPend), f(Math.max(0, totRed - redOk - redPend))) + ' · ' + t('redAll', f(totRed), nJob) : t('noJobs'), color: redOk > 0.05 ? '15856B' : null },
         { label: tn('r_vaAvg'), value: sumCt ? f(sumVA / sumCt * 100) + '%' : '—', sub: t('r_vaSub') },
         { label: 'Line Balance Rate', value: lb.lines.length ? f(lb.lbr) + '%' : '—', sub: lb.lines.length ? t('linesLow', lb.lines.length, lb.low) + ' · ' + t('target85') : null, color: lb.lines.length ? lbrColor(lb.lbr).slice(1).toUpperCase() : null },
         { label: tn('trained'), value: trained + ' ' + t('people'), sub: null },

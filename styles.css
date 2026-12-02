@@ -923,3 +923,21 @@ html.bi .ease-pop-body{width:340px}
 .tb-job .field{margin:0}
 .tb-jobro{margin:0 0 10px;font-size:14px;color:var(--muted)}
 @media(max-width:560px){ .tb-job{grid-template-columns:1fr} }
+.dz-of{font-size:.55em;font-weight:600;color:var(--muted)}
+details.sb-inbox>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+details.sb-inbox>summary::-webkit-details-marker{display:none}
+details.sb-inbox>summary h2::before{content:'▸';display:inline-block;width:1em;color:var(--muted);transition:transform .15s}
+details.sb-inbox[open]>summary h2::before{transform:rotate(90deg)}
+details.sb-inbox:not([open])>summary{border-bottom:0}
+.sb-peek{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sb-inbox-tools{padding:10px 16px 0}
+.report-cards em.rc-d{display:block;margin-top:2px;font-weight:600}
+.report-cards em.rc-d.bad{color:#c0392b}
+.report-cards em.rc-d.good{color:#15856b}
+.an-fold .fold-t{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:2px;border-radius:6px}
+.an-fold .fold-t:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}
+.an-fold .fold-t::before{content:'▸';display:inline-block;width:1em;color:var(--muted);transition:transform .15s}
+.an-fold:not(.folded) .fold-t::before{transform:rotate(90deg)}
+.an-fold.folded>:not(.panelhead){display:none}
+.an-fold.folded>.panelhead{border-bottom:0}
+@media (prefers-reduced-motion:reduce){ details.sb-inbox>summary h2::before,.an-fold .fold-t::before{transition:none} }
