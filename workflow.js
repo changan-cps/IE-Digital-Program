@@ -257,13 +257,17 @@
     const sysOf = it => num(it.locked ? it.ct : lb.saved && lb.proposed && lb.proposed[it.id] != null ? lb.proposed[it.id] : propOf[it.id]);
     const showSys = all.some(it => Math.abs(sysOf(it) - num(it.ct)) > 0.05);   // ไม่มีการย้ายงาน = ค่าเท่า CT ที่ใช้ทุกแถว ไม่ต้องแสดงซ้ำ
     const manualOf = it => !it.locked && lb.rows[it.id] != null && Math.abs(num(lb.rows[it.id]) - sysOf(it)) > 0.05;
+    // ระบบเกลี่ยแล้วยังเกิน TAKT = ลดได้ใน Kaizen ของสถานีนั้นเท่านั้น → พิมพ์ CT ต่ำลงตรงนี้ไม่ได้ (ล้างค่าที่เคยพิมพ์เอง)
+    const kzOnly = it => !it.locked && takt && sysOf(it) > takt + 0.05;
+    all.forEach(it => { if (kzOnly(it) && lb.rows[it.id] != null && Math.abs(num(lb.rows[it.id]) - sysOf(it)) > 0.05) lb.rows[it.id] = sysOf(it); });
     tbl.innerHTML = `<table class="sb-table"><thead><tr><th>สถานี</th><th>CT ที่ใช้</th>${showSys ? '<th>ระบบเสนอ</th>' : ''}<th>CT หลังปรับ</th><th>ภาระใหม่</th></tr></thead><tbody>${all.map((it, i) => {
       const after = lb.rows[it.id] != null ? lb.rows[it.id] : it.ct;
       return `<tr data-pid="${it.id}"><td class="sb-st">${esc(it.station)}${it.improved ? ' <small class="muted">(ใช้ค่า After)</small>' : ''}${it.locked ? ' <small class="wf-lk">🔒 OIS รออนุมัติ</small>' : ''}</td><td>${fmt(it.now)} วิ</td>${showSys ? `<td>${(v => fmt(v) + ' วิ' + (!it.locked && v > whole.limit + 1 ? ' <small class="wf-warn">เกินเพดาน</small>' : ''))(sysOf(it))}</td>` : ''}
-        <td><input class="lb-ct" aria-label="CT หลังปรับ ${esc(it.station)}" type="number" min="0" step="0.1" value="${esc(U().round1(num(after)))}" style="max-width:90px" ${can && !it.locked ? '' : 'disabled'}>${it.locked ? '' : `<small class="wf-warn lb-man"${manualOf(it) ? '' : ' hidden'}>✎ แก้เอง · ระบบ ${fmt(sysOf(it))} วิ</small>`}</td><td class="lb-load">${loadCell(after)}</td></tr>`;
+        <td><input class="lb-ct" aria-label="CT หลังปรับ ${esc(it.station)}" type="number" min="0" step="0.1" value="${esc(U().round1(num(after)))}" style="max-width:90px" ${can && !it.locked && !kzOnly(it) ? '' : 'disabled'}>${it.locked ? '' : kzOnly(it) ? `<small class="lb-kz"><span>ลดได้ใน Kaizen ของสถานีนี้เท่านั้น</span>${String(it.id) === String(r.id) ? '' : ` <button type="button" class="linklike lb-kz-go" data-kz="${esc(it.id)}">เปิดขั้นตอน →</button>`}</small>` : `<small class="wf-warn lb-man"${manualOf(it) ? '' : ' hidden'}>✎ แก้เอง · ระบบ ${fmt(sysOf(it))} วิ</small>`}</td><td class="lb-load">${loadCell(after)}</td></tr>`;
     }).join('')}</tbody></table>`;
     let refreshOk = () => {};
     tbl.querySelectorAll('tr[data-pid]').forEach(tr => { const i = tr.querySelector('.lb-ct'), it = all.find(x => String(x.id) === tr.dataset.pid); i.oninput = () => { lb.rows[tr.dataset.pid] = i.value; lb.auto = false; tr.querySelector('.lb-load').innerHTML = loadCell(i.value); const mk = tr.querySelector('.lb-man'); if (mk && it) mk.hidden = !manualOf(it); refreshOk(); }; });
+    tbl.querySelectorAll('.lb-kz-go').forEach(b => b.onclick = () => open(b.dataset.kz, host, onBack, { top: true, from: { id: r.id, station: r.station } }));
     { const hd = [...tbl.querySelectorAll('th')].map(th => th.textContent); tbl.querySelector('table').classList.add('lb-table'); tbl.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { td.dataset.l = hd[i] || ''; })); }
     if (all.length > items.length) d.insertAdjacentHTML('beforeend', `<p class="muted">🔒 ${all.length - items.length} สถานีส่ง OIS แล้ว — ไม่นำมาเกลี่ยงาน</p>`);
     d.appendChild(tbl);

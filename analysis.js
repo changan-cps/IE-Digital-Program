@@ -205,6 +205,7 @@
     const keys = TDIMS.map(([k]) => k).filter(k => { const r = tg[k]; return r && r.now !== '' && r.now != null && live[k] && Math.abs(Number(r.now) - Math.round(live[k] * 100) / 100) >= 0.01; });
     return { live, keys };
   }
+  const goalTouched = new Set();   // มิติที่ผู้ใช้แก้เป้าในรอบนี้ (job id + มิติ)
   function targets() {
     const tg = editing.targets || (editing.targets = {});
     const el = host.querySelector('#an-target');
@@ -219,22 +220,26 @@
         tr.classList.toggle('g-off', off); tr.querySelector('.g-ts').innerHTML = off && lv != null ? '<span>Time Study ล่าสุด</span> ' + lv : '';
         // เป้าต้องสูงกว่าคะแนนปัจจุบัน (5 = ง่ายสุด) · เทียบกับค่าใน Time Study ถ้ามี
         const cur = lv != null ? lv : (r.now !== '' && r.now != null ? Number(r.now) : null), g = r.goal !== '' && r.goal != null ? Number(r.goal) : null;
-        const bad = cur != null && g != null && g <= cur; tr.classList.toggle('g-low', bad); if (bad) low.push(k);
-        tr.querySelector('.g-note').innerHTML = bad ? (lv != null ? '<span>ต้องสูงกว่า Time Study ล่าสุด</span> (' : '<span>ต้องสูงกว่าคะแนนที่บันทึก</span> (') + cur + ')' : ''; });
+        // คะแนนที่บันทึกยังไม่ล่าสุด → ยังไม่แดง (สาเหตุคือคะแนนเก่า ให้ดึงก่อน) เว้นแต่ผู้ใช้แก้เป้าของมิตินั้นเอง
+        const bad = cur != null && g != null && g <= cur && (!off || goalTouched.has(editing.id + k)); tr.classList.toggle('g-low', bad); if (bad) low.push({ k, g, cur, lv: lv != null });
+        const gi = tr.querySelector('.g-goal'); if (bad) gi.setAttribute('aria-invalid', 'true'); else gi.removeAttribute('aria-invalid');
+        tr.querySelector('.g-note').innerHTML = bad ? `${g} ≤ ${cur} · ` + (lv != null ? '<span>ต้องสูงกว่า Time Study ล่าสุด</span>' : '<span>ต้องสูงกว่าคะแนนที่บันทึก</span>') : ''; });
       const nOff = keys.length;   // นับทุกแถวที่มีกรอบส้ม รวมแถว "รวม" ให้ตรงกับที่เห็น
       const anyNow = TDIMS.some(([k]) => tg[k] && tg[k].now !== '' && tg[k].now != null);
       const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
       const lines = [];
-      const dimNames = ks => ks.map(k => `<span>${(TDIMS.find(x => x[0] === k) || [, k])[1]}</span>`).join(', ');
-      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span>: ${dimNames(keys)} · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนจาก Time Study" ด้านบน</span>'}</p>`);
+      const dimNames = ks => ks.map(k => `<span>${(TDIMS.find(x => x[0] === (k.k || k)) || [, k])[1]}</span>`).join(', ');
+      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span>: ${dimNames(keys)} · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>ดึงคะแนนก่อน แล้วระบบจะตรวจเป้าหมายให้</span> <button type="button" class="ghost g-pull2">ดึงคะแนนจาก Time Study</button>'}</p>`);
       // ค่าที่ผิด (เป้าไม่สูงกว่าคะแนนตอนนี้) = แดง แยกจากสถานะ "ข้อมูลไม่ล่าสุด" (ส้ม) · บอกชื่อมิติ ไม่ใช่จำนวนแถว
-      const err = low.length ? `<div class="g-err" role="alert"><p><span>✕ เป้าหมายต้องสูงกว่าคะแนนตอนนี้ — แก้ช่องที่ขึ้นสีแดง</span>: ${dimNames(low)}</p></div>` : '';
-      box.innerHTML = err + (lines.length ? `<div class="g-warn">${lines.join('')}${from ? `<p class="g-from">${from}</p>` : ''}</div>` : from ? `<p class="g-from">${from}</p>` : '');
+      const err = low.length ? `<div class="g-err"><p><span>✕ เป้าหมายต้องสูงกว่าคะแนนตอนนี้ — แก้ช่องที่ขึ้นสีแดง</span>: ${low.map(x => `${dimNames([x.k])} ${x.g} ≤ ${x.cur}`).join(' · ')}</p></div>` : '';
+      // สาเหตุ (ข้อมูลไม่ล่าสุด · ส้ม) มาก่อน ค่าที่ผิด (แดง) ตามหลัง
+      box.innerHTML = (lines.length ? `<div class="g-warn">${lines.join('')}${from ? `<p class="g-from">${from}</p>` : ''}</div>` : from ? `<p class="g-from">${from}</p>` : '') + err;
+      const p2 = box.querySelector('.g-pull2'); if (p2) p2.onclick = () => el.querySelector('.pull').click();
       const pb = el.querySelector('.pull'); if (pb) pb.classList.toggle('g-hot', nOff > 0);
     };
     el.querySelectorAll('tr[data-k]').forEach(tr => {
       const k = tr.dataset.k; const row = tg[k] || (tg[k] = { now: '', goal: '', act: '' });
-      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f !== 'act') srcLine(); }; });
+      [['g-now', 'now'], ['g-goal', 'goal'], ['g-act', 'act']].forEach(([c, f]) => { const i = tr.querySelector('.' + c); i.value = row[f] ?? ''; i.oninput = () => { row[f] = i.value; if (f === 'goal') goalTouched.add(editing.id + k); if (f !== 'act') srcLine(); }; });
       if (row.ai) {
         const { esc } = U();
         tr.querySelector('.g-act').insertAdjacentHTML('afterend', `<div class="ai-sug"><b>AI</b> ${row.ai.goal ? `<span>เป้า</span> <span class="ai-ty">${esc(row.ai.goal)}</span>` : ''}<small>${esc(row.ai.act || '')}</small><button type="button" class="ai-take">ใช้</button><button type="button" class="linklike ai-drop">ทิ้ง</button></div>`);

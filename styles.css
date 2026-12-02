@@ -894,3 +894,7 @@ details.wf-panel{overflow:clip}
 .tb-opts input{width:18px;height:18px;min-height:0;flex:none}
 .tb-list .tb-open{min-height:32px;padding:2px 12px;font-size:13px}
 .ai-done-note{font-size:13px;color:#123d63;max-width:360px;line-height:1.4}
+/* round 37: Kaizen-only station in step 4; pull button inside the stale-score box */
+.lb-kz{display:block;font-size:12px;color:#8f1d14;margin-top:4px;line-height:1.35}
+.lb-kz .linklike{font-size:12px}
+.g-src .g-warn .g-pull2{margin-left:6px;padding:3px 10px;min-height:32px}
