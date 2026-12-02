@@ -174,7 +174,7 @@
       </section>
 
       <section class="panel" id="ts-s-el"><div class="panelhead"><h2>Element <span id="ts-count">0</span></h2>
-        <div class="head-btns">${s.aiDraft ? '<small class="ai-done-note"><span class="ai-tag">AI</span> <span>ประเภท waste และความง่ายมาจาก AI วิดีโอแล้ว — ตรวจแล้วแก้ได้เลย</span></small>' : ''}<button id="ts-aitype" class="ghost" type="button"${s.aiDraft ? ' hidden' : ''} title="ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว">🤖 AI เสนอประเภท</button><button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div></div>
+        <div class="head-btns">${s.aiDraft ? '<small class="ai-done-note"><span class="ai-tag">AI</span> <span>AI วิดีโอแบ่ง element แล้ว และ AI อ่านชื่อขั้นตอนตรวจประเภทซ้ำให้อัตโนมัติ — กล่องสีฟ้า = ความเห็นต่าง</span></small>' : ''}<button id="ts-aitype" class="ghost" type="button" title="ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว">🤖 AI เสนอประเภท</button><button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div></div>
         <div id="ts-aitype-bar" class="ai-sug-bar" role="status" hidden></div>
         <div id="ts-table" class="tbl"></div>
         <div id="ts-metrics" class="mini-metrics"></div>
@@ -476,6 +476,11 @@
         });
         if (editing.elements === els) { renderTable(); U().toast('AI ร่างแบบงาน / มือซ้าย-ขวา ให้ ' + n + ' element — กรุณาตรวจก่อนบันทึก'); }
       } catch (e) { U().toast('ร่างแบบงาน / มือซ้าย-ขวา ไม่สำเร็จ (element ที่แบ่งไว้ยังอยู่): ' + e.message); }
+      // ตรวจประเภทซ้ำจากชื่อขั้นตอน (อัตโนมัติ) — ความเห็นต่างขึ้นเป็นกล่องสีฟ้าให้คนเลือก
+      try {
+        const b4 = host.querySelector('#ts-ai'); if (b4) b4.textContent = 'AI กำลังตรวจประเภทซ้ำ…';
+        if (editing.elements === els) { const map = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { const n = setSuggestions(map); renderTable(); if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
+      } catch (e) { /* ตรวจซ้ำไม่สำเร็จ — ผลจากวิดีโอยังใช้ได้ */ }
       const b3 = host.querySelector('#ts-ai'); if (b3) { b3.disabled = false; b3.textContent = label; }
     } catch (e) { U().toast('AI วิเคราะห์ไม่สำเร็จ: ' + e.message); btn.textContent = label; btn.disabled = false; }
     aiBusy = false;
@@ -488,7 +493,7 @@
   function aiDraftAll() { try { return JSON.parse(localStorage.getItem(AID)) || []; } catch (e) { return []; } }
   function aiDraftPut(d) { const a = aiDraftAll(); a.push(d); try { localStorage.setItem(AID, JSON.stringify(a.slice(-30))); } catch (e) { U().toast('เก็บร่างจาก AI ไม่ได้ — พื้นที่ในเครื่องเต็ม'); } }
   function aiDraftDel(id) { try { localStorage.setItem(AID, JSON.stringify(aiDraftAll().filter(d => d.id !== id))); } catch (e) {} }
-  const ST_TXT = { wait: 'รอคิว', frames: 'กำลังตัดภาพ…', sound: 'กำลังวิเคราะห์เสียง…', ai: 'AI กำลังแบ่ง element…', hands: 'AI กำลังร่างมือซ้าย/ขวา…', done: '✓ เสร็จ', err: '✗ ไม่สำเร็จ' };
+  const ST_TXT = { wait: 'รอคิว', frames: 'กำลังตัดภาพ…', sound: 'กำลังวิเคราะห์เสียง…', check: 'AI กำลังตรวจประเภทซ้ำ…', ai: 'AI กำลังแบ่ง element…', hands: 'AI กำลังร่างมือซ้าย/ขวา…', done: '✓ เสร็จ', err: '✗ ไม่สำเร็จ' };
   function stationCodes() { return [...new Set(D().listStations().map(r => String(r.station || '').trim()).concat(D().listStudies().map(x => String(x.station || '').trim())).filter(Boolean))].sort(); }
   function batchHtml() {
     if (!batch) return '';
@@ -529,7 +534,7 @@
   }
   function wireDrafts(root) {
     root.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { const d = aiDrafts().find(x => x.id === b.dataset.aid); if (!d) return renderList();
-      editing = structuredClone(d.s); openAiDraft = d.id; renderEditor(); scrollTo(0, 0);
+      editing = structuredClone(d.s); openAiDraft = d.id; if (d.sug) setSuggestions(d.sug); renderEditor(); scrollTo(0, 0);
       U().toast(batch && batch.running ? 'ร่างจาก AI — ตรวจแล้วกด “บันทึกค่า” · คลิปที่เหลือยังวิเคราะห์ต่อ กลับมาที่รายการเพื่อดูความคืบหน้า' : 'ร่างจาก AI — ตรวจ element เวลา และประเภท แล้วกด “บันทึกค่า”', 6000); });
     root.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
   }
@@ -591,7 +596,8 @@
         if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
           e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
       } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
-      const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st }); x.draftId = did;
+      let sug = {}; try { upd('check'); sug = await classifyList(els, x.station); } catch (e) { sug = {}; }
+      const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st, sug }); x.draftId = did;
       upd('done', els.length + ' element' + (sound.length ? ' · 🔊' + sound.length : '') + (speech.length ? ' · 🗣' + speech.length : ''));
     } catch (e) { upd('err', e.message); }
     finally { if (clip) URL.revokeObjectURL(clip.url); }
@@ -684,6 +690,19 @@
     bar.innerHTML = `<span><b>AI</b> <span>เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว</span> (${diff.length})</span>${blank.length ? `<button type="button" class="ghost ai-take-blank"><span>ใช้กับแถวที่ยังไม่ระบุ</span> (${blank.length})</button>` : ''}<button type="button" class="linklike ai-sug-hide">ซ่อนข้อเสนอ</button>`;
     const tb = bar.querySelector('.ai-take-blank'); if (tb) tb.onclick = () => { blank.forEach(e => { takeSug(e, aiSug.get(e.id)); aiSug.delete(e.id); }); renderTable(); saveDraft(); };
     bar.querySelector('.ai-sug-hide').onclick = () => { aiSug.clear(); renderTable(); };
+  }
+  async function classifyList(list, station) {
+    const els = list.map((e, i) => ({ i, name: String(e.name || '').trim(), sec: U().num(e.sec), steps: U().num(e.steps), kind: kindOf(e) })).filter(x => x.name);
+    if (!els.length) return {};
+    const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: station || '', elements: els });
+    if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
+    const out = {}; (res.items || []).forEach(x => { const e = list[x.i]; if (e && e.id && ['VA', 'NNVA', 'NVA'].includes(x.type)) out[e.id] = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; });
+    return out;
+  }
+  function setSuggestions(map) {
+    if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
+    let n = 0; editing.elements.forEach(e => { const g = map[e.id]; if (g) { aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
+    return n;
   }
   async function aiTypes() {
     if (aiTypeBusy || !editing) return;
