@@ -26,8 +26,8 @@
     const st = D().listStations().filter(r => String(r.station || '').trim());
     st.sort((a, b) => natural(a.group || a.team || '', b.group || b.team || '') || natural(a.station, b.station));
     return st.map(r => {
-      const rounds = D().group.roundsOf(r.station);
-      const byM = Array(13).fill(null);
+      const model = D().modelLabel(r) || '—';
+      const rounds = D().group.roundsOf(r.station).filter(s => !s.model || s.model === model);   // รอบที่ระบุรุ่นอื่นไม่นับ
       let carry = null;
       // ค่าเดือนสุดท้ายก่อนปีนี้ = ค่าตั้งต้นที่ยกมา
       const lastBefore = rounds.filter(s => monthOf(s).y < year).sort((a, b) => natural(a.date || '', b.date || ''));
@@ -40,7 +40,7 @@
       }
       const latest = rounds[rounds.length - 1];
       return {
-        zone: r.group || r.team || '', code: String(r.station).trim(),
+        model, zone: r.group || r.team || '', code: String(r.station).trim(),
         name: (latest && latest.name && latest.name !== r.station ? latest.name : '') || r.oisDesc || r.station,
         jph: num(r.jph), takt: num(r.jph) ? 3600 / num(r.jph) : 0, months,
       };
@@ -51,14 +51,32 @@
     const rows = build(year);
     if (!rows.length) { U().toast('ยังไม่มีสถานีในพื้นที่นี้'); return; }
     if (!window.ExcelJS) await loadScript(XLSX_CDN);
-    const X = window.ExcelJS, wb = new X.Workbook(), ws = wb.addWorksheet('Cycle Time ' + year, { views: [{ state: 'frozen', xSplit: 5, ySplit: 3 }] });
-    const sc = D().scope || {};
+    const X = window.ExcelJS, wb = new X.Workbook(), sc = D().scope || {};
+    // แยกชีตตามรุ่นรถ (1 รุ่น = 1 ชีต)
+    const models = [...new Set(rows.map(r => r.model))].sort(natural), used = new Set();
+    models.forEach(md => {
+      let nm = String(md).replace(/[\\/?*:[\]]/g, '-').slice(0, 31) || 'Model', k = 2;
+      while (used.has(nm.toLowerCase())) nm = nm.slice(0, 28) + ' ' + k++;
+      used.add(nm.toLowerCase());
+      sheet(wb, nm, rows.filter(r => r.model === md), md, sc, year);
+    });
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = ('Cycle-Time_' + [sc.workshop, sc.group, sc.team].filter(Boolean).join('-') + '_' + year).replace(/[\\/:*?"<>|\s]+/g, '_') + '.xlsx';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    U().toast('ดาวน์โหลดไฟล์ Excel แล้ว' + ` · ${rows.length} ` + 'สถานี' + (models.length > 1 ? ` · ${models.length} ` + 'รุ่น' : ''));
+  }
+
+  // ชีตของรุ่นเดียว: หัวตาราง สีตามฟอร์มโรงงาน แถวสถานี
+  function sheet(wb, name, rows, model, sc, year) {
+    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', xSplit: 5, ySplit: 3 }] });
     const jphs = [...new Set(rows.map(r => r.jph).filter(Boolean))];
     const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } });
     const thin = { style: 'thin', color: { argb: 'FF7F7F7F' } }, border = { top: thin, left: thin, bottom: thin, right: thin };
     const center = { vertical: 'middle', horizontal: 'center', wrapText: true };
 
-    ws.getCell('A1').value = 'FOR ' + (jphs.length ? jphs.join(' / ') : '—') + ' JPH';
+    ws.getCell('A1').value = model + ' · FOR ' + (jphs.length ? jphs.join(' / ') : '—') + ' JPH';
     ws.getCell('A1').font = { bold: true, size: 12 };
     ws.getCell('F1').value = [sc.workshop, sc.group, sc.team].filter(Boolean).join(' · ') + ' · ' + year;
     ws.getCell('F1').font = { color: { argb: 'FF555555' } };
@@ -95,17 +113,11 @@
       i = j + 1;
     }
     ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + rows.length, column: 17 } };
-    [6, 12, 14, 40, 11].concat(Array(12).fill(7)).forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    [6, 12, 14, 40, 11].concat(Array(12).fill(8.5)).forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     const nr = 5 + rows.length;
     ws.getCell(nr, 1).value = 'เดือนที่ไม่ได้จับเวลาใช้ค่าเดือนก่อนหน้า · สีครีม = ค่าเปลี่ยนจากเดือนก่อน · ตัวแดง = เกิน TAKT · สีเทา = ยังไม่มีข้อมูล';
     ws.getCell(nr, 1).font = { italic: true, color: { argb: 'FF555555' } };
 
-    const buf = await wb.xlsx.writeBuffer();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    a.download = ('Cycle-Time_' + [sc.workshop, sc.group, sc.team].filter(Boolean).join('-') + '_' + year).replace(/[\\/:*?"<>|\s]+/g, '_') + '.xlsx';
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    U().toast('ดาวน์โหลดไฟล์ Excel แล้ว' + ` · ${rows.length} ` + 'สถานี');
   }
 
   let busy = false;
@@ -114,7 +126,7 @@
     const yNow = new Date().getFullYear(), th = !window.CPSDashI18n || window.CPSDashI18n.lang === 'th';
     const ys = [...new Set(D().listStudies().map(s => monthOf(s).y).concat([yNow]))].filter(y => y > 2000).sort((a, b) => b - a);
     const res = await U().ask('Export Cycle Time รายเดือน (Excel)', [{ name: 'y', label: 'ปี', value: String(yNow), options: ys.map(y => ({ value: String(y), label: th ? `${y + 543} (${y})` : String(y) })) }],
-      { ok: 'ดาวน์โหลด', note: 'ทุกสถานีในพื้นที่นี้ · CT 12 เดือน · เดือนที่ไม่ได้จับเวลาใช้ค่าเดือนก่อน' });
+      { ok: 'ดาวน์โหลด', note: 'ทุกสถานีในพื้นที่นี้ แยกชีตตามรุ่นรถ · CT 12 เดือน · เดือนที่ไม่ได้จับเวลาใช้ค่าเดือนก่อน' });
     if (!res) return;
     busy = true;
     const t = btn && btn.querySelector('.sb-xct-t'), old = t ? t.textContent : '';
