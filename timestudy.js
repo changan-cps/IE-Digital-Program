@@ -19,8 +19,8 @@
   // ร่างที่ยังไม่มีอะไรเลย (แถวว่าง) ไม่นับว่าแก้ไข
   const hasContent = s => !!s && (String(s.station || s.name || s.operator || '').trim() !== '' || (s.elements || []).some(e => String(e.name || '').trim() || U().num(e.sec) > 0));
   const isDirty = () => !!editing && hasContent(editing) && snaps.has(editing) && snaps.get(editing) !== JSON.stringify(editing);
-  function saveDraft() { if (!isDirty()) return; try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), scope: scopeId(), s: editing })); } catch (e) {} }
-  function readDraft() { try { const d = JSON.parse(localStorage.getItem(DRAFT)); return d && d.s && d.scope === scopeId() ? d : null; } catch (e) { return null; } }
+  function saveDraft() { if (!isDirty() || !(editing && (editing.elements || []).length)) return; try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), scope: scopeId(), s: editing })); } catch (e) {} }
+  function readDraft() { try { const d = JSON.parse(localStorage.getItem(DRAFT)); return d && d.s && d.scope === scopeId() && (d.s.elements || []).length ? d : null; } catch (e) { return null; } }
   const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
   let tsQuery = '';
   const submittedFor = s => { const k = s ? D().group.key(s) : ''; return k ? D().listStations().find(r => D().group.key(r) === k && r.wf && r.wf.approval && r.wf.approval.submitted) || null : null; };
@@ -217,6 +217,7 @@
     host.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.value; if (inp.dataset.f === 'station') renderSwct(); saveDraft(); });
     host.querySelectorAll('#ts-s-info input, #ts-s-info select').forEach(x => x.addEventListener('input', () => { if (host.querySelector('.req-err')) markMissing(missingJob()); }));
     host.querySelector('#ts-back').onclick = async () => {
+      { const tt = document.getElementById('toast'); if (tt && !tt.classList.contains('has-action')) tt.classList.remove('show'); }
       if (isDirty() && !(await U().ask('ยังไม่ได้บันทึก Time Study นี้ — ออกโดยไม่บันทึก? (ร่างยังเก็บไว้ในเครื่อง กู้คืนได้จากหน้ารายการ)', [], { ok: 'ออก (เก็บร่างไว้)', cancel: 'อยู่ต่อ' }))) return;
       leave(); renderList();
     };

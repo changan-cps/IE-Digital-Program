@@ -36,7 +36,7 @@
   const unitN = n => n === 1 && L('unit') === 'stations' ? 'station' : L('unit');
   let editMode = false, editSnap = null;   // ตารางสถานีอ่านอย่างเดียวจนกว่าจะกด "แก้ไขตาราง" (กันพิมพ์โดนช่องโดยไม่ตั้งใจ)
   const lineKey = r => [r.workshop || '', r.group || '', r.team || '', r.model || '-', r.submodel || '-'].join('§');
-  const loadColor = p => p > 100 ? '#c0392b' : p >= 90 ? '#4f6478' : p >= 75 ? '#1e7a46' : '#15856b';
+  const loadColor = p => p > 100 ? '#c0392b' : p >= 90 ? '#4f6478' : '#15856b';
 
   function blank(prev) {
     return {

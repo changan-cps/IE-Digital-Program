@@ -124,7 +124,7 @@
     const every = Math.ceil(n / Math.max(1, Math.floor(pw / 52)));
     for (let i = 0; i < n; i++) if ((n - 1 - i) % every === 0) g += `<text x="${x(i)}" y="${H - 9}" text-anchor="middle" class="ax">${esc(o.labels[i])}</text>`;
     (o.empty || []).forEach(i => g += `<text x="${x(i)}" y="${y(sc.lo) - 8}" text-anchor="middle" class="ax">${esc(band >= 60 ? (o.emptyTxt || '–') : '–')}</text>`);
-    (o.refs || []).forEach(r => g += `<line x1="${padL}" x2="${W - padR}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.color}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${padL + 6}" y="${y(r.v) - 5}" text-anchor="start" class="ax" style="fill:${r.color}">${esc(r.label)}</text>`);
+    (o.refs || []).forEach(r => g += `<line x1="${padL}" x2="${W - padR}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.color}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W - padR - 4}" y="${y(r.v) + 13}" text-anchor="end" class="ax" style="fill:${r.color}">${esc(r.label)}</text>`);
     // bars (stacked, 2px gaps, 4px rounded top)
     const bw = Math.min(34, band * 0.62);
     for (let i = 0; i < n; i++) {
@@ -143,7 +143,7 @@
       let d = '', pen = false;
       for (let i = 0; i < n; i++) { const v = l.vals[i]; if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(i) + ',' + y(v); pen = true; }
       g += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" ${l.dash ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
-      if (!l.dash) for (let i = 0; i < n; i++) if (l.vals[i] != null) g += `<circle cx="${x(i)}" cy="${y(l.vals[i])}" r="4" fill="${l.color}" stroke="#fff" stroke-width="2"/>`;
+      if (!l.dash) for (let i = 0; i < n; i++) if (l.vals[i] != null) g += `<circle cx="${x(i)}" cy="${y(l.vals[i])}" r="4" fill="${l.dot ? l.dot(l.vals[i]) : l.color}" stroke="#fff" stroke-width="2"/>`;
       if (l.endLabel) { let k = n - 1; while (k >= 0 && l.vals[k] == null) k--; if (k >= 0) g += `<text x="${Math.min(x(k), W - padR - 2)}" y="${y(l.vals[k]) - 10}" text-anchor="${k >= n - 2 || x(k) > W - padR - 40 ? 'end' : 'middle'}" class="dl">${esc(l.endLabel(l.vals[k]))}</text>`; }
     });
     // hover bands
@@ -299,7 +299,7 @@
     const lv = B.map(b => b.lbr), mn = Math.min(...lv.filter(v => v != null), 100);
     if (d) d.innerHTML = lv.some(v => v != null) ? chart('lbr', W, {
       labels, aria: t('lbrTitle', mode), yMin: 0, yMax: 100, unitTick: '%',
-      lines: [{ name: 'Line Balance Rate', color: C.s1, vals: lv, endLabel: v => fmt(v) + '%' }],
+      lines: [{ name: 'Line Balance Rate', color: C.s1, vals: lv, endLabel: v => fmt(v) + '%', dot: v => v < 70 ? '#c0392b' : v >= 85 ? '#15856b' : '#4f6478' }],
       refs: [{ v: 85, label: t('target85'), color: '#15856b' }, { v: 70, label: '70%', color: '#c0392b' }],
       tip: i => `<b>${esc(B[i].long)}</b>${B[i].lbr != null ? tipRow(C.s1, 'Line Balance Rate', fmt(B[i].lbr) + '%', 'line') + `<div class="tr muted">${esc(t('linesN', B[i].lines))} · Balance loss ${fmt(100 - B[i].lbr)}%</div>` : `<div class="tr muted">${esc(t('noData'))}</div>`}`,
     }) : `<div class="blank">${esc(t('noLineStudy'))}</div>`;

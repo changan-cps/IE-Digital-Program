@@ -127,7 +127,7 @@
     if (busy) return;
     const yNow = new Date().getFullYear(), th = !window.CPSDashI18n || window.CPSDashI18n.lang === 'th';
     const ys = [...new Set(D().listStudies().map(s => monthOf(s).y).concat([yNow]))].filter(y => y > 2000).sort((a, b) => b - a);
-    const res = await U().ask('Export Cycle Time รายเดือน (Excel)', [{ name: 'y', label: 'ปี', value: String(yNow), options: ys.map(y => ({ value: String(y), label: th ? `${y + 543} (${y})` : String(y) })) }],
+    const res = await U().ask('Excel CT รายเดือน', [{ name: 'y', label: 'ปี', value: String(yNow), options: ys.map(y => ({ value: String(y), label: th ? `${y + 543} (${y})` : String(y) })) }],
       { ok: 'ดาวน์โหลด', note: 'ทุกสถานีในพื้นที่นี้ แยกชีตตามรุ่นรถ · CT 12 เดือน · เดือนที่ไม่ได้จับเวลาใช้ค่าเดือนก่อน' });
     if (!res) return;
     busy = true;

@@ -251,7 +251,7 @@
       const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
       const lines = [];
       const dimNames = ks => ks.map(k => `<span>${(TDIMS.find(x => x[0] === (k.k || k)) || [, k])[1]}</span>`).join(', ');
-      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span>: ${dimNames(keys)} · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>ดึงคะแนนก่อน แล้วระบบจะตรวจเป้าหมายให้</span> <button type="button" class="ghost g-pull2">ดึงคะแนนจาก Time Study</button>'}</p>`);
+      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span>: ${dimNames(keys)} · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม “ดึงคะแนนจาก Time Study” ด้านบน แล้วระบบจะตรวจเป้าหมายให้</span>'}</p>`);
       // ค่าที่ผิด (เป้าไม่สูงกว่าคะแนนตอนนี้) = แดง แยกจากสถานะ "ข้อมูลไม่ล่าสุด" (ส้ม) · บอกชื่อมิติ ไม่ใช่จำนวนแถว
       const err = low.length ? `<div class="g-err"><p><span>✕ เป้าหมายต้องสูงกว่าคะแนนตอนนี้ — แก้ช่องที่ขึ้นสีแดง</span>: ${low.map(x => `${dimNames([x.k])} ${x.g} ≤ ${x.cur}`).join(' · ')}</p></div>` : '';
       // สาเหตุ (ข้อมูลไม่ล่าสุด · ส้ม) มาก่อน ค่าที่ผิด (แดง) ตามหลัง
