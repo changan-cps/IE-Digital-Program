@@ -564,12 +564,14 @@
       overTakt: over, vaPct: num(R.vaPct), holdPct: R.hands.els ? num(R.hands.holdPct) : null, waitPct: R.hands.els ? num(R.hands.waitPct) : null,
       top: R.top.slice(0, 5).map(k => ({ job: k.name, red_sec: num(k.red), pct: num(k.pct) })) };
     const P = compute(mode); facts.redOk = num(P.B.reduce((a, b) => a + (b.redOk || 0), 0)); facts.redPend = num(P.B.reduce((a, b) => a + (b.redPend || 0), 0));
+    const fsig = JSON.stringify(facts), cur = aiSumGet();
+    if (cur && cur.sig === fsig) { U().toast(t('aiSumSame'), 6000); const p0 = el.querySelector('.dz-aisum-panel'); if (p0) p0.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const label = btn.textContent; btn.disabled = true; btn.textContent = t('aiSumBusy');
     try {
       const res = await window.CPS.sheet.call({ action: 'aisummary' }, { facts });
       if (!res.ok) throw new Error(res.error || 'AI');
       if (!(res.items || []).length) throw new Error(t('aiSumEmpty'));
-      aiSumSet({ at: Date.now(), use: false, items: res.items });   // ยังไม่ใช้ในสไลด์จนกว่าผู้ใช้กด "ใช้ในไฟล์ PPT"
+      aiSumSet({ at: Date.now(), use: false, items: res.items, sig: fsig });   // ยังไม่ใช้ในสไลด์จนกว่าผู้ใช้กด "ใช้ในไฟล์ PPT"
       render(el, ctx);
       const p = el.querySelector('.dz-aisum-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) { U().toast(t('aiSumFail', e.message), 8000); btn.disabled = false; btn.textContent = label; }

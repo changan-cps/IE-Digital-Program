@@ -904,3 +904,7 @@ details.wf-panel{overflow:clip}
 @media(max-width:700px){.r-waste{min-height:44px;max-width:none}}
 .ai-tr{color:#0b4f8a}
 .ai-tr i{color:#3d6f9e}
+/* round 38: help ⓘ links; NVA waste suggestion */
+.help-i{min-height:0;padding:0 4px;border:0;background:none;color:#0767b8;font-size:14px;cursor:pointer;vertical-align:1px}
+.help-gloss dt.help-hit{background:#e8f1fb;border-radius:4px}
+.waste-sug{display:block;font-size:12px;margin-top:4px;padding:2px 0}

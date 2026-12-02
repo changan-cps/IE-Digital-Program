@@ -185,6 +185,9 @@
   Object.assign(D.th, { redoN: n => `${n} งานรออนุมัติใหม่ เพราะออก OIS ฉบับใหม่หลังการอนุมัติเดิม` });
   Object.assign(D.en, { redoN: n => `${n} job${n === 1 ? '' : 's'} awaiting re-approval after a new OIS revision` });
   Object.assign(D.zh, { redoN: n => `${n} 项作业因 OIS 新版本需重新审批` });
+  Object.assign(D.th, { aiSumSame: 'ตัวเลขยังเหมือนเดิม — ใช้สรุปเดิม ไม่ส่งให้ AI ซ้ำ (ประหยัดเครดิต)' });
+  Object.assign(D.en, { aiSumSame: 'The numbers have not changed — the existing summary is kept, nothing is sent to AI again (saves credit)' });
+  Object.assign(D.zh, { aiSumSame: '数字未变化 — 保留现有总结，不再发送给 AI（节省额度）' });
   Object.assign(D.th, { aiSum: '🤖 สรุปด้วย AI', aiSumTip: 'ส่งตัวเลขสรุปของหน้านี้ (ไม่มีภาพ) ให้ AI เขียนประเด็นสำคัญ 3–5 ข้อ สำหรับสไลด์', aiSumBusy: 'AI กำลังสรุป…', aiSumTitle: 'ประเด็นสำคัญสำหรับสไลด์', aiSumNote: 'ร่างโดย AI · แก้ข้อความได้ · กด “ใช้ในไฟล์ PPT” จึงแทนประเด็นสำคัญในสไลด์ · เก็บไว้เฉพาะแท็บนี้',
     aiSumAccept: '✓ ใช้ในไฟล์ PPT', aiSumNotUsed: 'ยังไม่ใช้ — สไลด์ใช้ประเด็นที่ระบบเขียนเอง', aiSumUsed: '✓ ใช้ในไฟล์ PPT แล้ว', aiSumUndo: 'ยกเลิก', aiSumClear: 'ลบสรุปนี้', aiSumDel: 'ลบข้อ', aiSumEmpty: 'AI ไม่มีข้อสรุป (ข้อมูลน้อยเกินไป)', aiSumFail: m => 'AI สรุปไม่สำเร็จ: ' + m });
   Object.assign(D.en, { aiSum: '🤖 AI summary', aiSumTip: 'Sends this page\'s summary numbers (no images) to AI to write 3–5 key points for the slides', aiSumBusy: 'AI is summarizing…', aiSumTitle: 'Key points for the slides', aiSumNote: 'Drafted by AI · editable · replaces the slide key points only after “Use in the PPT file” · kept in this tab only',

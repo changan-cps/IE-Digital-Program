@@ -96,6 +96,7 @@
     host.querySelector('#an-save').onclick = () => { if (lockedBy(editing)) { const strip = o => JSON.stringify(Object.assign({}, o, { training: null, updatedAt: null, before: null, autoBefore: null })); const orig = D().listJobs().find(x => x.id === editing.id); if (!orig || strip(orig) !== strip(editing)) { U().toast('งานนี้ผูกกับ OIS ที่รออนุมัติ — แก้ได้เฉพาะการอบรม จนกว่าจะถอนการส่งหรือถูกส่งกลับแก้ไข', 6000); return; } } D().upsert('jobs', editing); dropDraft(); U().toast('บันทึกงานแล้ว'); editing = null; renderList(); };
     host.querySelector('#an-print').onclick = printReport;
     host.querySelector('#an-ai').onclick = aiDraft;
+    { const ab = host.querySelector('#an-ai'); if (j.aiSuggestSig && j.aiSuggestSig === aiBodySig(j)) { ab.disabled = true; ab.textContent = '✓ AI ร่างแล้ว'; ab.title = 'AI ร่างจากข้อมูลชุดนี้แล้ว — แก้ Before/After หรือคะแนนก่อน ถ้าต้องการร่างใหม่ (ประหยัดเครดิต)'; } }
     phase('before', 'ก่อนปรับปรุง (Before)');
     phase('after', 'หลังปรับปรุง (After)');
     report(); observe(); suggest(); targets(); training();
@@ -105,10 +106,9 @@
 
   // ---- AI ร่างข้อสังเกต ข้อเสนอ 4M1E และเป้าหมายคะแนน (ส่งเฉพาะตัวเลข/ข้อความ ไม่ส่งภาพ) ----
   let aiBusy = false;
-  async function aiDraft() {
-    if (aiBusy) return;
-    if (!window.CPS.sheet.configured()) { U().toast('เครื่องนี้ยังไม่เชื่อมข้อมูลกลาง — ขอลิงก์สำหรับทีมจากผู้ดูแลระบบ'); return; }
-    const j = editing; const G = D().group; const k = G.key(j);
+  const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };   // ลายนิ้วมือของข้อมูลที่ส่งให้ AI (ไม่ส่งซ้ำถ้าไม่เปลี่ยน)
+  function aiBody(j) {
+    const G = D().group; const k = G.key(j);
     const agg = G.aggregate(G.roundsOf(k));
     const st = D().listStations().find(r => String(r.station || '').trim().toLowerCase() === k);
     const adv = st ? D().advise(st) : null;
@@ -124,6 +124,14 @@
       ease_now: agg && agg.ease.avg ? { t: r1(agg.ease.t), u: r1(agg.ease.u), v: r1(agg.ease.v), w: r1(agg.ease.w), avg: r1(agg.ease.avg) } : null,
       ergo: agg && agg.latest.ergo ? { risk: agg.latest.ergo.risk || '', notes: agg.latest.ergo.notes || '' } : null
     };
+    return body;
+  }
+  const aiBodySig = j => hashStr(JSON.stringify(aiBody(j)));
+  async function aiDraft() {
+    if (aiBusy) return;
+    if (!window.CPS.sheet.configured()) { U().toast('เครื่องนี้ยังไม่เชื่อมข้อมูลกลาง — ขอลิงก์สำหรับทีมจากผู้ดูแลระบบ'); return; }
+    const j = editing, body = aiBody(j), sig = hashStr(JSON.stringify(body));
+    if (j.aiSuggestSig === sig) { U().toast('AI ร่างจากข้อมูลชุดนี้ไปแล้ว — แก้ Before/After หรือคะแนนก่อน ถ้าต้องการร่างใหม่'); return; }
     if (!body.before.length) { U().toast('ยังไม่มีข้อมูล Before ให้ AI วิเคราะห์'); return; }
     if (!await U().ask('ส่งข้อมูลตัวเลขของงานนี้ (ไม่มีภาพ) ให้ AI ร่างข้อสังเกต ข้อเสนอ 4M1E + ECRS และเป้าหมายคะแนน? ข้อเสนอของ AI จะเพิ่มเป็นแถวสีฟ้าให้กดรับทีละแถว — ของที่มีอยู่ไม่ถูกแทนที่', [])) return;
     aiBusy = true; const btn = host.querySelector('#an-ai'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังร่าง…';
@@ -147,7 +155,7 @@
         if (t) { let g = parseFloat(t.goal); const ai = {}; if (Number.isFinite(g)) { if (now) g = Math.max(g, now); ai.goal = String(Math.min(5, Math.round(g * 100) / 100)); } if (s(t.act)) ai.act = s(t.act); if (ai.goal || ai.act) row.ai = ai; }
       });
       const nTg = TDIMS.filter(([dk]) => tg[dk] && tg[dk].ai).length;
-      j.aiSuggestAt = Date.now();
+      j.aiSuggestAt = Date.now(); j.aiSuggestSig = sig;
       observe(); suggest(); targets();
       U().toast('ข้อเสนอของ AI อยู่ในแถวสีฟ้า — กด “ใช้” ที่แถวที่เห็นด้วย แล้วกดบันทึก' + ` (${nObs.length} · ${nSug.length} · ${nTg})`, 8000);
     } catch (e) { U().toast('AI ร่างไม่สำเร็จ: ' + e.message); }

@@ -428,6 +428,8 @@
     const yes = async m => !!(await U().ask(m, []));
     const useSpeech = !!(host.querySelector('#ts-speech') || {}).checked;
     if (!await yes(useSpeech ? 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) และเสียงพูดในคลิป ไปให้ AI วิเคราะห์ ผ่าน Apps Script ของคุณ?' : 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) ไปให้ AI วิเคราะห์ ผ่าน Apps Script ของคุณ?')) return;
+    const vSig = videoFile ? [videoFile.name, videoFile.size, Math.round(v.duration * 10)].join('|') : '';
+    if (vSig && editing.aiVideoSig === vSig) { U().toast('AI วิเคราะห์คลิปนี้ในรอบนี้ไปแล้ว — ไม่ส่งซ้ำเพื่อประหยัดเครดิต'); return; }
     if (editing.elements.length && !await yes('แทนที่ element ที่มีอยู่ด้วยผลจาก AI?')) return;
     aiBusy = true; const btn = host.querySelector('#ts-ai'); const label = btn.textContent; btn.disabled = true;
     try {
@@ -458,7 +460,7 @@
       })).filter(e => e.sec > 0);
       const spans = els.map(e => { const sp = e._span; delete e._span; return sp; });
       if (!els.length) throw new Error('AI ไม่พบ element');
-      editing.elements = els; editing.aiDraft = true;
+      editing.elements = els; editing.aiDraft = true; if (vSig) editing.aiVideoSig = vSig;
       if (res.ergo) { editing.ergo.risk = ['low', 'medium', 'high'].includes(res.ergo.risk) ? res.ergo.risk : editing.ergo.risk; if (res.ergo.notes) editing.ergo.notes = String(res.ergo.notes); }
       renderEditor();
       U().toast('AI ร่างให้ ' + els.length + ' element' + (sound.length ? ` (ใช้เสียงเครื่องมือ ${sound.length} ช่วง` + (speech.length ? ` + คำพูด ${speech.length} ช่วง)` : ')') : '') + ' — กรุณาตรวจและแก้ก่อนบันทึก');
@@ -479,7 +481,7 @@
       // ตรวจประเภทซ้ำจากชื่อขั้นตอน (อัตโนมัติ) — ความเห็นต่างขึ้นเป็นกล่องสีฟ้าให้คนเลือก
       try {
         const b4 = host.querySelector('#ts-ai'); if (b4) b4.textContent = 'AI กำลังตรวจประเภทซ้ำ…';
-        if (editing.elements === els) { const map = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { const n = setSuggestions(map); renderTable(); if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
+        if (editing.elements === els) { const map = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { editing.aiTypeSig = curSig(); const n = setSuggestions(map); renderTable(); if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
       } catch (e) { /* ตรวจซ้ำไม่สำเร็จ — ผลจากวิดีโอยังใช้ได้ */ }
       const b3 = host.querySelector('#ts-ai'); if (b3) { b3.disabled = false; b3.textContent = label; }
     } catch (e) { U().toast('AI วิเคราะห์ไม่สำเร็จ: ' + e.message); btn.textContent = label; btn.disabled = false; }
@@ -498,7 +500,7 @@
   function batchHtml() {
     if (!batch) return '';
     const { esc } = U(), run = batch.running, its = batch.items, need = its.filter(x => !String(x.station || '').trim()).length;
-    return `<section class="panel ts-batch" id="ts-batch"><div class="panelhead"><h2>🎬 AI วิเคราะห์หลายคลิป</h2>${run ? '' : '<button type="button" class="linklike" id="tb-close">ปิด</button>'}</div>
+    return `<section class="panel ts-batch" id="ts-batch"><div class="panelhead"><h2>🎬 AI วิเคราะห์หลายคลิป <button type="button" class="help-i" data-help="help-batch" aria-label="วิธีใช้ AI หลายคลิป">ⓘ</button></h2>${run ? '' : '<button type="button" class="linklike" id="tb-close">ปิด</button>'}</div>
       <div class="tb-body">
         <p class="hint"><span>เลือกวิดีโอได้หลายไฟล์ · คลิปไม่ถูกอัปโหลด — ส่งภาพนิ่งคลิปละไม่เกิน 40 ภาพ · ผลแต่ละคลิปเป็นร่าง 1 รอบ เปิดตรวจได้ทันทีที่คลิปนั้นเสร็จ</span> · AI ×${BATCH_PAR}</p>
         ${run ? '' : `<div class="tb-opts"><label><input type="checkbox" id="tb-sound"${batch.sound ? ' checked' : ''}> <span>ใช้เสียงเครื่องมือช่วยแบ่ง element (วิเคราะห์ในเครื่อง ไม่ส่งเสียงออก)</span></label>
@@ -596,7 +598,7 @@
         if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
           e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
       } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
-      let sug = {}; try { upd('check'); sug = await classifyList(els, x.station); } catch (e) { sug = {}; }
+      let sug = {}; try { upd('check'); sug = await classifyList(els, x.station); st.aiTypeSig = elsSig(x.station, els); } catch (e) { sug = {}; }
       const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st, sug }); x.draftId = did;
       upd('done', els.length + ' element' + (sound.length ? ' · 🔊' + sound.length : '') + (speech.length ? ' · 🗣' + speech.length : ''));
     } catch (e) { upd('err', e.message); }
@@ -664,16 +666,16 @@
     host.querySelector('#ts-count').textContent = list.length;
     if (!list.length) { wrap.innerHTML = '<div class="empty-row"><p>ยังไม่มี element — ใช้ปุ่มจับเวลา หรือ “＋ แถว”</p></div>'; }
     else {
-      wrap.innerHTML = `<table class="el-table ease-table"><thead><tr><th>#</th><th>คนที่</th><th>ขั้นตอน</th><th>วินาที</th><th>ก้าว</th><th>ประเภท</th><th>แบบงาน</th><th>เครื่อง (วิ)</th><th>ความง่าย (1–5)<small class="ease-h">หมุน · ยก · ก้ม · หนัก</small></th><th></th></tr></thead><tbody></tbody></table>`;
+      wrap.innerHTML = `<table class="el-table ease-table"><thead><tr><th>#</th><th>คนที่</th><th>ขั้นตอน</th><th>วินาที</th><th>ก้าว</th><th>ประเภท <button type="button" class="help-i" data-help="help-types" aria-label="เกณฑ์ประเภทและ 8 waste">ⓘ</button></th><th>แบบงาน</th><th>เครื่อง (วิ)</th><th>ความง่าย (1–5)<small class="ease-h">หมุน · ยก · ก้ม · หนัก</small></th><th></th></tr></thead><tbody></tbody></table>`;
       const tb = wrap.querySelector('tbody');
       list.forEach((e, i) => tb.appendChild(row(list, e, i)));
     }
     const t = U().totals(list);
     host.querySelector('#ts-metrics').innerHTML =
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
-      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว');
+      mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว') + (noWaste() ? mini('NVA ยังไม่ระบุความสูญเปล่า', noWaste() + ' แถว', '#c0392b') : '');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
-    renderEase(); renderSwct(); renderHands(); aiTypeBar(); applyLock();
+    renderEase(); renderSwct(); renderHands(); aiTypeBar(); aiTypeBtnState(); applyLock();
   }
   // ---- AI เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน (ไม่มีภาพ) · ข้อเสนอเก็บเฉพาะในหน้านี้ ไม่บันทึก จนกว่าผู้ใช้กด "ใช้" ----
   const aiSug = new Map(); let aiSugFor = null, aiTypeBusy = false;
@@ -704,10 +706,20 @@
     let n = 0; editing.elements.forEach(e => { const g = map[e.id]; if (g) { aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
     return n;
   }
+const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };   // ลายนิ้วมือของข้อมูลที่ส่งให้ AI (ไม่ส่งซ้ำถ้าไม่เปลี่ยน)
+  const elsSig = (st, list) => hashStr(JSON.stringify([String(st || ''), (list || []).map(e => [String(e.name || '').trim(), U().num(e.sec), U().num(e.steps), kindOf(e)])]));
+  const curSig = () => editing ? elsSig(editing.station || editing.name, editing.elements) : '';
+  function aiTypeBtnState() {
+    const b = host && host.querySelector('#ts-aitype'); if (!b || aiTypeBusy || !editing) return;
+    const done = !!editing.aiTypeSig && editing.aiTypeSig === curSig();
+    b.disabled = done; b.textContent = done ? '✓ AI ตรวจประเภทแล้ว' : '🤖 AI เสนอประเภท';
+    b.title = done ? 'AI ตรวจขั้นตอนชุดนี้แล้ว — แก้ชื่อ เวลา ก้าว หรือแบบงานก่อน ถ้าต้องการตรวจใหม่ (ประหยัดเครดิต)' : 'ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว';
+  }
   const autoChecked = new Set();
   async function autoCheck() {
     const ed = editing;
     if (!ed || !ed.aiDraft || autoChecked.has(ed.id) || !window.CPS.sheet.configured() || (submittedFor(ed) && unlockedId !== ed.id)) return;
+    if (ed.aiTypeSig && ed.aiTypeSig === curSig()) return;   // ตรวจขั้นตอนชุดนี้ไปแล้ว
     if (aiSugFor === ed.id && aiSug.size) return;
     autoChecked.add(ed.id);
     const btn = host.querySelector('#ts-aitype'), label = btn ? btn.textContent : '';
@@ -715,13 +727,14 @@
     try {
       const map = await classifyList(ed.elements, ed.station || ed.name);
       if (editing !== ed) return;
-      const n = setSuggestions(map); renderTable();
+      ed.aiTypeSig = curSig(); const n = setSuggestions(map); renderTable(); saveDraft();
       if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000);
     } catch (e) { /* ตรวจไม่สำเร็จ — กดปุ่ม "AI เสนอประเภท" เองได้ */ }
-    finally { const b2 = host.querySelector('#ts-aitype'); if (b2 && editing === ed) { b2.disabled = false; b2.textContent = label || b2.textContent; } }
+    finally { const b2 = host.querySelector('#ts-aitype'); if (b2 && editing === ed) { b2.disabled = false; b2.textContent = label || b2.textContent; aiTypeBtnState(); } }
   }
   async function aiTypes() {
     if (aiTypeBusy || !editing) return;
+    if (editing.aiTypeSig && editing.aiTypeSig === curSig()) { U().toast('AI ตรวจขั้นตอนชุดนี้ไปแล้ว — แก้ขั้นตอนก่อนถ้าต้องการตรวจใหม่'); return; }
     if (!window.CPS.sheet.configured()) { U().toast('เครื่องนี้ยังไม่เชื่อมข้อมูลกลาง — ขอลิงก์สำหรับทีมจากผู้ดูแลระบบ'); return; }
     const list = editing.elements; list.forEach(e => { if (!e.id) e.id = U().uid(); });
     const els = list.map((e, i) => ({ i, name: String(e.name || '').trim(), sec: U().num(e.sec), steps: U().num(e.steps), kind: kindOf(e) })).filter(x => x.name);
@@ -732,10 +745,11 @@
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
       let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { const g = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
+      editing.aiTypeSig = curSig(); saveDraft();
       renderTable();
       U().toast(n ? 'AI เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว' + ` (${n})` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
     } catch (e) { U().toast('AI เสนอประเภทไม่สำเร็จ: ' + e.message); }
-    aiTypeBusy = false; btn.disabled = false; btn.textContent = label;
+    aiTypeBusy = false; btn.disabled = false; btn.textContent = label; aiTypeBtnState();
   }
   // ---- ตารางงานมาตรฐาน (Standardized Work Combination Table) ----
   const KINDS = [['manual', 'งานมือ'], ['walk', 'เดิน'], ['wait', 'รอ'], ['auto', 'เครื่องจักร']];
@@ -957,17 +971,19 @@
     };
     tr.querySelectorAll('.r-dim').forEach(s => { s.value = e[s.dataset.k] || ''; s.onchange = () => { e[s.dataset.k] = s.value; paintRow(); renderEase(); }; });
     paintRow();
-    const name = tr.querySelector('.r-name'); name.value = e.name || ''; name.oninput = () => { e.name = name.value; renderSwct(); renderHands(); };
+    const name = tr.querySelector('.r-name'); name.value = e.name || ''; name.oninput = () => { e.name = name.value; renderSwct(); renderHands(); aiTypeBtnState(); };
     const sec = tr.querySelector('.r-sec'); sec.value = e.sec;
     const checkSec = () => { const bad = sec.validity.badInput || (sec.value !== '' && !(parseFloat(sec.value) >= 0)); sec.classList.toggle('bad', bad); sec.setAttribute('aria-invalid', bad); return !bad; };
     sec.oninput = () => { e.sec = checkSec() ? sec.value : ''; refreshMetrics(); };
     const type = tr.querySelector('.r-type');
     type.insertAdjacentHTML('afterend', `<select class="r-waste" aria-label="ความสูญเปล่าแบบไหน แถว ${i + 1}"><option value="">— ความสูญเปล่าแบบไหน —</option>${WASTES.map(w => `<option value="${w[0]}">${w[1]}</option>`).join('')}</select>`);
     const ws = tr.querySelector('.r-waste'); ws.value = e.type === 'NVA' ? (e.waste || '') : '';
-    ws.onchange = () => { if (ws.value) e.waste = ws.value; else delete e.waste; saveDraft(); };
+    ws.onchange = () => { if (ws.value) e.waste = ws.value; else delete e.waste; wsSug(); refreshMetrics(); saveDraft(); };
+    const wsSug = () => { const old = tr.querySelector('.waste-sug'); if (old) old.remove(); const k = e.type === 'NVA' && !e.waste ? wasteFromKind(e) : '';
+      if (k) { ws.insertAdjacentHTML('afterend', `<button type="button" class="linklike waste-sug">ใช้ “${wasteName(k)}”</button>`); tr.querySelector('.waste-sug').onclick = () => { e.waste = k; ws.value = k; wsSug(); refreshMetrics(); saveDraft(); }; } };
     const paintType = () => { ws.hidden = e.type !== 'NVA'; if (e.type !== 'NVA') delete e.waste; ws.value = e.waste || ''; type.classList.toggle('need', !e.type); type.querySelectorAll('button').forEach(b => { const on = b.dataset.ty === e.type; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
-    type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; if (e.type === 'NVA' && !e.waste && wasteFromKind(e)) e.waste = wasteFromKind(e); paintType(); refreshMetrics(); saveDraft(); });
-    paintType();
+    type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; if (e.type === 'NVA' && !e.waste && wasteFromKind(e)) e.waste = wasteFromKind(e); paintType(); wsSug(); refreshMetrics(); saveDraft(); });
+    paintType(); wsSug();
     { const sg = sugOf(e); if (sugDiff(e, sg)) {
       const tyc = (U().TYPES.find(x => x.k === sg.type) || {}).color || '#4f6478';
       const wn = sg.waste ? wasteName(sg.waste) : '';
@@ -1023,12 +1039,13 @@
     host.querySelector('#ts-metrics').innerHTML =
       mini('รอบเวลา (CT)', fmt(t.ct) + ' วิ') + mini('VA', fmt(t.VA) + ' วิ · ' + fmt(t.vaPct) + '%', '#15856b') +
       mini('NNVA', fmt(t.NNVA) + ' วิ', '#6a5acd') + mini('NVA', fmt(t.NVA) + ' วิ', '#c0392b') + mini('ก้าวเดิน', totalSteps(editing.elements) + ' ก้าว') +
-      (untyped() ? mini('ยังไม่ระบุประเภท', untyped() + ' แถว', '#c0392b') : '');
+      (untyped() ? mini('ยังไม่ระบุประเภท', untyped() + ' แถว', '#c0392b') : '') + (noWaste() ? mini('NVA ยังไม่ระบุความสูญเปล่า', noWaste() + ' แถว', '#c0392b') : '');
     host.querySelector('#ts-bar').innerHTML = stack(t); pinSummary(t);
     renderSwct();
     saveDraft();
   }
 
+  const noWaste = () => (editing ? editing.elements : []).filter(e => e.type === 'NVA' && !e.waste).length;
   const untyped = () => (editing ? editing.elements : []).filter(e => U().num(e.sec) > 0 && !e.type && /^\s*\d+(\.\d+)?\s*$/.test(String(e.sec))).length;
   async function saveStudy() {
     const lk = submittedFor(editing);
@@ -1038,6 +1055,7 @@
     const st = host.querySelector('[data-f="station"]');
     if (!String(editing.station || editing.name || '').trim()) { st.classList.add('bad'); st.setAttribute('aria-invalid', 'true'); const fl = st.closest('.field'); if (fl && !fl.querySelector('.field-err')) fl.insertAdjacentHTML('beforeend', '<small class="field-err" role="alert">กรอกรหัสสถานีหรือชื่องานก่อนบันทึก</small>'); st.focus(); U().toast('กรอกรหัสสถานีหรือชื่องานก่อนบันทึก', 6000); return; }
     if (untyped() && !(await U().ask(`มี ${untyped()} แถวที่ยังไม่ระบุประเภท (VA/NNVA/NVA) — แถวเหล่านี้จะนับใน CT แต่ไม่นับใน VA% · บันทึกต่อ?`, [], { ok: 'บันทึกต่อ', cancel: 'กลับไประบุประเภท' }))) { host.querySelector('.r-type.need')?.focus(); return; }
+    if (noWaste() && !(await U().ask('มีแถว NVA ที่ยังไม่ระบุความสูญเปล่า (8 waste) — บันทึกต่อ?' + ` (${noWaste()})`, [], { ok: 'บันทึกต่อ', cancel: 'กลับไประบุ' }))) { const w0 = [...host.querySelectorAll('.r-waste')].find(x => !x.hidden && !x.value); if (w0) w0.focus(); return; }
     const t = U().totals(editing.elements);
     editing.ct = U().round1(t.ct); editing.va = U().round1(t.VA); editing.nnva = U().round1(t.NNVA); editing.nva = U().round1(t.NVA); editing.vaPct = U().round1(t.vaPct); editing.steps = totalSteps(editing.elements);
     const es = easeSummary(editing.elements);

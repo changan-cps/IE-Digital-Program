@@ -340,7 +340,7 @@
       if (can && !sent) { const row = el('div', 'wf-btnrow');
         if (!o.reviewed) { const okb = el('button', 'primary', '✓ ตรวจแล้ว ใช้ OIS นี้'); okb.onclick = () => { o.reviewed = true; saveRec(); render(); }; row.appendChild(okb); }
         const re = el('button', 'ghost', '↻ สร้างร่างใหม่จากวิธีล่าสุด'); re.onclick = () => genOis(); row.appendChild(re);
-        if (window.CPS.sheet.configured()) { const ab = el('button', 'ghost', o.aiCheck ? '🤖 ให้ AI ตรวจอีกครั้ง' : '🤖 ให้ AI ตรวจร่าง OIS'); ab.title = 'ส่งชื่อขั้นตอน เวลา ประเภท และ TAKT (ไม่มีภาพ) ให้ AI หาจุดที่ผู้อนุมัติน่าจะถาม — เป็นคำแนะนำ ไม่บล็อกการส่ง'; ab.onclick = () => aiOisCheck(ab); row.appendChild(ab); }
+        if (window.CPS.sheet.configured() && !(o.aiCheck && o.aiCheck.sig === oisSig(o, r))) { const ab = el('button', 'ghost', o.aiCheck ? '🤖 ให้ AI ตรวจอีกครั้ง' : '🤖 ให้ AI ตรวจร่าง OIS'); ab.title = 'ส่งชื่อขั้นตอน เวลา ประเภท และ TAKT (ไม่มีภาพ) ให้ AI หาจุดที่ผู้อนุมัติน่าจะถาม — เป็นคำแนะนำ ไม่บล็อกการส่ง'; ab.onclick = () => aiOisCheck(ab); row.appendChild(ab); }
         d.appendChild(row); }
       if (o.aiCheck) d.appendChild(aiCheckBox(o));
     } else {
@@ -384,6 +384,8 @@
     return box;
   }
   let aiOisBusy = false;
+  const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };   // ลายนิ้วมือของข้อมูลที่ส่งให้ AI (ไม่ส่งซ้ำถ้าไม่เปลี่ยน)
+  const oisSig = (o, r) => hashStr(JSON.stringify([U().num(r.jph), (o.steps || []).map(x => [x.name, U().num(x.sec), x.type])]));
   async function aiOisCheck(btn) {
     if (aiOisBusy) return; const r = rec(), o = wf().newOis; if (!o) return;
     const j = U().num(r.jph), body = { station: r.station || '', takt: j ? Math.round(3600 / j * 10) / 10 : null, ct: Math.round((o.steps || []).reduce((t, x) => t + U().num(x.sec), 0) * 10) / 10,
@@ -392,7 +394,7 @@
     try {
       const res = await window.CPS.sheet.call({ action: 'aioischeck' }, body);
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
-      o.aiCheck = { at: Date.now(), items: res.items || [] }; saveRec(); render();
+      o.aiCheck = { at: Date.now(), items: res.items || [], sig: oisSig(o, r) }; saveRec(); render();
       U().toast(o.aiCheck.items.length ? 'AI พบจุดที่ควรดู — อ่านในขั้น 5' + ` (${o.aiCheck.items.length})` : 'AI ไม่พบจุดที่น่าห่วง');
     } catch (e) { U().toast('AI ตรวจไม่สำเร็จ: ' + e.message); btn.disabled = false; btn.textContent = label; }
     aiOisBusy = false;

@@ -592,6 +592,9 @@ function claudeFail_(code, text) {
 // ส่งงานไปผู้ให้บริการที่เลือกไว้สำหรับฟีเจอร์นี้ · ถ้าเรียกไม่ได้และเปิด "ใช้อีกเจ้าแทน" ไว้ → ลองอีกเจ้า
 function aiRun_(feature, p, prompt, schema, effort, opt) {
   opt = opt || {};
+  // คำขอเดิมทุกตัวอักษร (รวมภาพ) ภายใน 6 ชม. → ใช้ผลเดิม ไม่เรียก AI ซ้ำ ไม่เสียเครดิต
+  var cache = CacheService.getScriptCache(), ck = 'aic_' + feature + '_' + trId_(JSON.stringify([opt.claudeContent || prompt, schema || null]));
+  var hit = cache.get(ck); if (hit) { try { var hr = JSON.parse(hit); hr.cached = true; return hr; } catch (e) {} }
   var cfg = aiConfig_(), user = aiUser_(p), keys = aiKeys_();
   var f = AI_FEATURES.filter(function (x) { return x.key === feature; })[0];
   var deny = aiUseOk_(user, cfg); if (deny) return deny;
@@ -605,6 +608,8 @@ function aiRun_(feature, p, prompt, schema, effort, opt) {
     if (r.ok || r.code === 'AI_REFUSED') break;
   }
   if (r && !r.ok) { delete r.usd; delete r.usage; }   // ผู้ใช้ทั่วไปไม่เห็นตัวเลขค่าใช้จ่าย
+  if (r && r.ok) { var keep = { ok: true, provider: r.provider, model: r.model, data: r.data }, js = JSON.stringify(keep); if (js.length < 90000) try { cache.put(ck, js, 21600); } catch (e) {} }
+  if (r) { delete r.usd; delete r.usage; }
   return r;
 }
 
