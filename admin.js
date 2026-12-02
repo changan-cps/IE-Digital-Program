@@ -135,12 +135,15 @@
   }
   // 7) AI: เลือกผู้ให้บริการต่อฟีเจอร์ · เพดานงบ · ยอดใช้เดือนนี้ (เห็นเฉพาะผู้ดูแล)
   const PROV = { gemini: 'Gemini', claude: 'Claude' };
+  const EFF = { low: 'ต่ำ (ประหยัด)', medium: 'กลาง', high: 'สูง' };
   const escA = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let aiInfo = null;
   function showAi(r) {
     aiInfo = r;
     $('#ai-keys').innerHTML = Object.keys(PROV).map(k => `<span class="${r.keys[k] ? 'on' : ''}">${PROV[k]}: ${r.keys[k] ? 'ตั้ง key แล้ว ✓' : 'ยังไม่ได้ตั้ง key'}</span>`).join('');
     $('#ai-routes').innerHTML = r.features.map(f => `<tr><td>${escA(f.label)}${f.note ? `<small>${escA(f.note)}</small>` : ''}</td><td><select data-ai="${escA(f.key)}"${f.prov.length < 2 ? ' disabled' : ''}>${f.prov.map(p => `<option value="${p}"${r.routes[f.key] === p ? ' selected' : ''}${r.keys[p] ? '' : ' disabled'}>${PROV[p]}${r.keys[p] ? '' : ' (ยังไม่มี key)'}</option>`).join('')}</select></td></tr>`).join('');
+    $$('#ai-routes tr').forEach((tr, i) => { const f = r.features[i], cur = (r.effort || {})[f.key] || ''; if (!r.efforts) return;
+      tr.insertAdjacentHTML('beforeend', `<td><select data-eff="${escA(f.key)}" aria-label="ระดับการคิดของ Claude · ${escA(f.label)}"><option value=""${cur ? '' : ' selected'}>ตามค่าตั้งต้น</option>${r.efforts.map(e => `<option value="${e}"${e === cur ? ' selected' : ''}>${EFF[e]}</option>`).join('')}</select></td>`); });
     $('#ai-fb').checked = !!r.fallback; $('#ai-cm').value = r.claudeModel; $('#ai-gm').value = r.geminiModel; $('#ai-cap').value = r.capUsd; $('#ai-daily').value = r.userDaily;
     const pct = r.capUsd ? Math.min(100, r.spentUsd / r.capUsd * 100) : 0, cls = pct >= 100 ? 'over' : pct >= 80 ? 'near' : '';
     $('#ai-spend').className = 'ai-spend ' + cls;
@@ -154,7 +157,8 @@
   $('#ai-reload').onclick = loadAi;
   $('#ai-save').onclick = async () => {
     const routes = {}; $$('[data-ai]').forEach(sl => { routes[sl.dataset.ai] = sl.value; });
-    const body = { routes, fallback: $('#ai-fb').checked, claudeModel: $('#ai-cm').value.trim(), geminiModel: $('#ai-gm').value.trim(), capUsd: Number($('#ai-cap').value), userDaily: Number($('#ai-daily').value) };
+    const effort = {}; $$('[data-eff]').forEach(sl => { if (sl.value) effort[sl.dataset.eff] = sl.value; });
+    const body = { routes, effort, fallback: $('#ai-fb').checked, claudeModel: $('#ai-cm').value.trim(), geminiModel: $('#ai-gm').value.trim(), capUsd: Number($('#ai-cap').value), userDaily: Number($('#ai-daily').value) };
     if (!(body.capUsd > 0) || !(body.userDaily > 0)) { say('#st-ai', 'เพดานงบและจำนวนครั้งต่อวันต้องมากกว่า 0'); return; }
     say('#st-ai', 'กำลังบันทึก…');
     try { const r = await call({ action: 'setaiconfig' }, body); if (!r.ok) throw new Error(r.error || 'ตอบกลับผิดปกติ'); showAi(r); say('#st-ai', 'บันทึกแล้ว — มีผลกับทุกเครื่องทันที'); }

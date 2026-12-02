@@ -483,16 +483,18 @@ function setTeamCode_(body) {
  * ผล AI ทุกอย่างเป็น "ข้อเสนอ" ให้ผู้ใช้กดรับเอง ระบบไม่บันทึกทับข้อมูลเอง
  * ---------------------------------------------------------------------- */
 var AI_FEATURES = [
-  { key: 'video',      label: 'แบ่ง element จากวิดีโอ (ภาพ)',        prov: ['gemini', 'claude'], def: 'gemini', note: 'ส่งภาพนิ่งจากคลิป (ไม่ส่งเสียง)' },
-  { key: 'hands',      label: 'มือซ้าย/ขวาจากวิดีโอ (ภาพ)',          prov: ['gemini', 'claude'], def: 'gemini', note: 'ส่งภาพนิ่งจากคลิป' },
+  { key: 'video',      label: 'แบ่ง element จากวิดีโอ (ภาพ)',        prov: ['gemini', 'claude'], def: 'gemini', eff: 'low', note: 'ส่งภาพนิ่งจากคลิป (ไม่ส่งเสียง) · ใช้ Claude แล้วได้มือซ้าย/ขวาในคำขอเดียวกัน' },
+  { key: 'hands',      label: 'มือซ้าย/ขวาจากวิดีโอ (ภาพ)',          prov: ['gemini', 'claude'], def: 'gemini', eff: 'low', note: 'ใช้เฉพาะเมื่อแบ่ง element ด้วย Gemini' },
   { key: 'transcribe', label: 'ถอดเสียงพูดในคลิป',                  prov: ['gemini'],           def: 'gemini', note: 'Claude ยังรับไฟล์เสียงไม่ได้' },
-  { key: 'classify',   label: 'เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน', prov: ['gemini', 'claude'], def: 'claude' },
+  { key: 'classify',   label: 'เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน', prov: ['gemini', 'claude'], def: 'claude', eff: 'low' },
   { key: 'kaizen',     label: 'ร่างข้อสังเกตและข้อเสนอ Kaizen (4M1E + ECRS)', prov: ['gemini', 'claude'], def: 'gemini' },
   { key: 'translate',  label: 'แปลข้อความที่ผู้ใช้พิมพ์เป็น 中/EN',    prov: ['gemini', 'claude'], def: 'claude' },
   { key: 'summary',    label: 'สรุปรายงานสำหรับสไลด์ (ไทย/中/EN)',     prov: ['gemini', 'claude'], def: 'claude' },
   { key: 'oischeck',   label: 'ตรวจร่าง OIS ก่อนส่ง Flow 1',          prov: ['gemini', 'claude'], def: 'claude' }
 ];
 var DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';
+// ระดับการคิดของ Claude ต่อฟีเจอร์ ('' = ค่าตั้งต้นของฟีเจอร์นั้น) · ต่ำ = ใช้ token น้อย ถูกกว่า
+var AI_EFFORTS = ['low', 'medium', 'high'];
 // เกณฑ์ประเภทขั้นตอนที่โรงงานกำหนด (เจ้าของระบบยืนยัน 2026-12-02) · ใช้ก่อนนิยามทั่วไป ทั้ง AI วิดีโอและ AI อ่านชื่อขั้นตอน
 var PLANT_TYPE_RULES =
   'เกณฑ์ของโรงงาน (ใช้ก่อนนิยามทั่วไปเสมอ):\n' +
@@ -508,10 +510,11 @@ var CLAUDE_FALLBACK_OK = ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5
 function aiConfig_() {
   var props = PropertiesService.getScriptProperties(), c = {};
   try { c = JSON.parse(props.getProperty('AI_CONFIG') || '{}') || {}; } catch (e) { c = {}; }
-  var routes = {};
-  AI_FEATURES.forEach(function (f) { var v = c.routes && c.routes[f.key]; routes[f.key] = f.prov.indexOf(v) > -1 ? v : f.def; });
+  var routes = {}, effort = {};
+  AI_FEATURES.forEach(function (f) { var v = c.routes && c.routes[f.key]; routes[f.key] = f.prov.indexOf(v) > -1 ? v : f.def;
+    var e = c.effort && c.effort[f.key]; effort[f.key] = AI_EFFORTS.indexOf(e) > -1 ? e : (f.eff || ''); });
   return {
-    routes: routes,
+    routes: routes, effort: effort,
     fallback: c.fallback !== false,
     capUsd: c.capUsd > 0 ? Number(c.capUsd) : 90,
     userDaily: c.userDaily > 0 ? Math.floor(c.userDaily) : 200,
@@ -609,7 +612,7 @@ function aiRun_(feature, p, prompt, schema, effort, opt) {
   if (cfg.fallback) f.prov.forEach(function (x) { if (order.indexOf(x) < 0 && keys[x]) order.push(x); });
   var r = null;
   for (var i = 0; i < order.length; i++) {
-    if (order[i] === 'claude') r = claudeJson_(opt.claudeContent || prompt, schema, effort, cfg);
+    if (order[i] === 'claude') r = claudeJson_(opt.claudeContent || prompt, schema, cfg.effort[feature] || effort, cfg);
     else { r = opt.gemini ? opt.gemini() : geminiText_(prompt); r.provider = 'gemini'; }
     aiLog_(user, feature, r);
     if (r.ok || r.code === 'AI_REFUSED') break;
@@ -663,16 +666,17 @@ function aiTranslate_(p, body) {
 function aiAdminInfo_() {
   var cfg = aiConfig_(), keys = aiKeys_();
   return { ok: true, features: AI_FEATURES, routes: cfg.routes, keys: keys, fallback: cfg.fallback, capUsd: cfg.capUsd, userDaily: cfg.userDaily,
-    claudeModel: cfg.claudeModel, geminiModel: cfg.geminiModel, month: aiMonth_(), spentUsd: Math.round(aiSpend_() * 100) / 100 };
+    claudeModel: cfg.claudeModel, geminiModel: cfg.geminiModel, effort: cfg.effort, efforts: AI_EFFORTS, month: aiMonth_(), spentUsd: Math.round(aiSpend_() * 100) / 100 };
 }
 function setAiConfig_(body) {
-  var b = body || {}, cur = aiConfig_(), routes = {};
-  AI_FEATURES.forEach(function (f) { var v = b.routes && b.routes[f.key]; routes[f.key] = f.prov.indexOf(v) > -1 ? v : cur.routes[f.key]; });
+  var b = body || {}, cur = aiConfig_(), routes = {}, effort = {};
+  AI_FEATURES.forEach(function (f) { var v = b.routes && b.routes[f.key]; routes[f.key] = f.prov.indexOf(v) > -1 ? v : cur.routes[f.key];
+    var e = b.effort && b.effort[f.key]; effort[f.key] = AI_EFFORTS.indexOf(e) > -1 ? e : cur.effort[f.key]; });
   var cap = Number(b.capUsd), daily = Number(b.userDaily), cm = String(b.claudeModel || '').trim(), gm = String(b.geminiModel || '').trim();
   if (cm && !/^claude-[a-z0-9-]+$/.test(cm)) return { ok: false, error: 'ชื่อรุ่น Claude ไม่ถูกต้อง' };
   if (gm && !/^[\w.-]+$/.test(gm)) return { ok: false, error: 'ชื่อรุ่น Gemini ไม่ถูกต้อง' };
   var props = PropertiesService.getScriptProperties();
-  props.setProperty('AI_CONFIG', JSON.stringify({ routes: routes, fallback: b.fallback !== false, capUsd: cap > 0 ? cap : cur.capUsd,
+  props.setProperty('AI_CONFIG', JSON.stringify({ routes: routes, effort: effort, fallback: b.fallback !== false, capUsd: cap > 0 ? cap : cur.capUsd,
     userDaily: daily > 0 ? Math.floor(daily) : cur.userDaily, claudeModel: cm || cur.claudeModel }));
   if (gm) props.setProperty('GEMINI_MODEL', gm);
   return aiAdminInfo_();
@@ -809,11 +813,22 @@ function analyzeFrames(body, p) {
     elements: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'start', 'end', 'type', 'waste', 't', 'u', 'v', 'w', 'steps'],
       properties: { name: str, start: { type: 'number' }, end: { type: 'number' }, type: { type: 'string', enum: ['VA', 'NNVA', 'NVA'] }, waste: { type: 'string', enum: WASTES.concat(['']) }, t: n, u: n, v: n, w: n, steps: n } } },
     ergo: { type: 'object', additionalProperties: false, required: ['risk', 'notes'], properties: { risk: { type: 'string', enum: ['low', 'medium', 'high'] }, notes: str } } } };
+  var hands = !!(body && body.hands), text = framesPrompt_(body);
+  if (hands) {   // รวมคำขอมือซ้าย/ขวาไว้ในคำขอนี้ ภาพส่งครั้งเดียว (ประหยัดเครดิต)
+    var hand = { type: 'object', additionalProperties: false, required: ['d', 's'], properties: { d: str, s: { type: 'string', enum: ['O', 'T', 'D', 'H', 'I'] } } };
+    var it = schema.properties.elements.items;
+    it.required = it.required.concat(['kind', 'mach', 'lh', 'rh']);
+    it.properties.kind = { type: 'string', enum: ['manual', 'walk', 'wait', 'auto'] }; it.properties.mach = { type: 'number' }; it.properties.lh = hand; it.properties.rh = hand;
+    text += '\n\nแต่ละ element ต้องมีเพิ่ม (ดูจากภาพในช่วงเวลาของ element นั้น):\n' +
+      'kind: manual = คนทำด้วยมือ/เครื่องมือมือถือ, walk = เดินเปลี่ยนตำแหน่ง, wait = ยืนรอ, auto = คนสั่งงานแล้วเครื่องจักร/หุ่นยนต์ทำต่อเอง\n' +
+      'mach: เวลาที่เครื่องจักรทำงานเองหลังจบ element นั้น (วินาที) ใส่เฉพาะ kind=auto นอกนั้น 0\n' +
+      'lh / rh: สิ่งที่มือซ้าย / มือขวาทำ (d = คำอธิบายสั้น ๆ ภาษาไทย, s = O ทำงาน | T เคลื่อนย้ายมือหรือถือของเคลื่อนที่ | D มือว่าง/รอ | H ถือค้างไว้เฉย ๆ | I ตรวจสอบ) ถ้ามองไม่เห็นมือข้างใดชัด ให้เดาอย่างระมัดระวังจากท่าทางลำตัว';
+  }
   var r = aiRun_('video', p, null, schema, 'medium', {
-    claudeContent: framesContent_(framesPrompt_(body), frames),
+    claudeContent: framesContent_(text, frames),
     gemini: function () { var g = analyzeFramesGemini_(body); return g.ok ? { ok: true, model: g.model, data: { elements: g.elements, ergo: g.ergo } } : g; }
   });
   if (!r.ok) return r;
   var d = r.data || {};
-  return { ok: true, provider: r.provider, model: r.model, elements: d.elements || [], ergo: d.ergo || null };
+  return { ok: true, provider: r.provider, model: r.model, elements: d.elements || [], ergo: d.ergo || null, hands: hands && r.provider === 'claude' };
 }

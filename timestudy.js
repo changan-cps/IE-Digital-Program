@@ -477,7 +477,7 @@
       if (useSpeech) btn.textContent = 'AI กำลังถอดเสียงพูด…';
       const speech = await speechJob;
       btn.textContent = 'AI กำลังวิเคราะห์ภาพ…';
-      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, name: editing.name || '', sound: sound.map(e => [e.start, e.end]), speech: speech.map(x => ({ start: +x.start || 0, end: +x.end || 0, text: String(x.text).slice(0, 200) })) });
+      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, hands: true, name: editing.name || '', sound: sound.map(e => [e.start, e.end]), speech: speech.map(x => ({ start: +x.start || 0, end: +x.end || 0, text: String(x.text).slice(0, 200) })) });
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       const ok = ['VA', 'NNVA', 'NVA']; const s15 = n => { n = parseInt(n, 10); return n >= 1 && n <= 5 ? String(n) : ''; };
       const els = (res.elements || []).map(e => ({
@@ -486,13 +486,14 @@
       })).filter(e => e.sec > 0);
       const spans = els.map(e => { const sp = e._span; delete e._span; return sp; });
       if (!els.length) throw new Error('AI ไม่พบ element');
-      editing.elements = els; editing.aiDraft = true; if (vSig) editing.aiVideoSig = vSig;
+      const hands1 = res.hands ? applyHands(els, (res.elements || []).filter(e => U().num(e.end) - U().num(e.start) > 0)) : 0;
+      editing.elements = els; editing.aiDraft = true; editing.aiVideoTyped = true; if (vSig) editing.aiVideoSig = vSig;
       if (res.ergo) { editing.ergo.risk = ['low', 'medium', 'high'].includes(res.ergo.risk) ? res.ergo.risk : editing.ergo.risk; if (res.ergo.notes) editing.ergo.notes = String(res.ergo.notes); }
       renderEditor();
       U().toast('AI ร่างให้ ' + els.length + ' element' + (sound.length ? ` (ใช้เสียงเครื่องมือ ${sound.length} ช่วง` + (speech.length ? ` + คำพูด ${speech.length} ช่วง)` : ')') : '') + ' — กรุณาตรวจและแก้ก่อนบันทึก');
-      // คำขอที่ 2: ร่างแบบงาน เวลาเครื่อง และมือซ้าย/ขวา (แยกเพื่อไม่ให้เกินเวลา 6 นาทีของ Apps Script)
-      const b2 = host.querySelector('#ts-ai'); if (b2) { b2.disabled = true; b2.textContent = 'AI กำลังร่างแบบงาน / มือซ้าย-ขวา…'; }
-      try {
+      // คำขอที่ 2 (เฉพาะเมื่อคำขอแรกไม่ได้ให้มือซ้าย/ขวามา เช่น ใช้ Gemini): ร่างแบบงาน เวลาเครื่อง และมือซ้าย/ขวา
+      const b2 = host.querySelector('#ts-ai'); if (b2 && !hands1) { b2.disabled = true; b2.textContent = 'AI กำลังร่างแบบงาน / มือซ้าย-ขวา…'; }
+      if (!hands1) try {
         const det = await window.CPS.sheet.call({ action: 'aidetail' }, { frames, elements: els.map((e, i) => ({ i, name: e.name, start: spans[i][0], end: spans[i][1] })) });
         if (!det.ok) throw new Error(det.error || 'AI ตอบกลับผิดปกติ');
         let n = 0;
@@ -504,11 +505,7 @@
         });
         if (editing.elements === els) { renderTable(); U().toast('AI ร่างแบบงาน / มือซ้าย-ขวา ให้ ' + n + ' element — กรุณาตรวจก่อนบันทึก'); }
       } catch (e) { U().toast('ร่างแบบงาน / มือซ้าย-ขวา ไม่สำเร็จ (element ที่แบ่งไว้ยังอยู่): ' + e.message); }
-      // ตรวจประเภทซ้ำจากชื่อขั้นตอน (อัตโนมัติ) — ความเห็นต่างขึ้นเป็นกล่องสีฟ้าให้คนเลือก
-      try {
-        const b4 = host.querySelector('#ts-ai'); if (b4) b4.textContent = 'AI กำลังตรวจประเภทซ้ำ…';
-        if (editing.elements === els) { const r = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { if (r.full) editing.aiTypeSig = curSig(); const n = setSuggestions(r.map); renderTable(); if (!r.full) U().toast(partialMsg(r), 7000); else if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
-      } catch (e) { /* ตรวจซ้ำไม่สำเร็จ — ผลจากวิดีโอยังใช้ได้ */ }
+      // ไม่ตรวจประเภทซ้ำอัตโนมัติ: AI วิดีโอใช้เกณฑ์ของโรงงานชุดเดียวกันแล้ว (ประหยัดเครดิต) · กด "AI เสนอประเภท" เองได้
       const b3 = host.querySelector('#ts-ai'); if (b3) { b3.disabled = false; b3.textContent = label; }
     } catch (e) { U().toast('AI วิเคราะห์ไม่สำเร็จ: ' + e.message); btn.textContent = label; btn.disabled = false; }
     aiBusy = false;
@@ -609,22 +606,23 @@
         } catch (e) { /* คลิปไม่มีเสียงหรืออ่านเสียงไม่ได้ — ใช้ภาพอย่างเดียว */ }
       }
       upd('ai');
-      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, name: x.station, sound: sound.map(e => [e.start, e.end]), speech: speech.map(s0 => ({ start: +s0.start || 0, end: +s0.end || 0, text: String(s0.text).slice(0, 200) })) });
+      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, hands: true, name: x.station, sound: sound.map(e => [e.start, e.end]), speech: speech.map(s0 => ({ start: +s0.start || 0, end: +s0.end || 0, text: String(s0.text).slice(0, 200) })) });
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       const ok = ['VA', 'NNVA', 'NVA'], s15 = n => { n = parseInt(n, 10); return n >= 1 && n <= 5 ? String(n) : ''; };
       const raw = (res.elements || []).map(e => ({ e, a: U().num(e.start), b: U().num(e.end) })).filter(o => o.b - o.a > 0);
       const els = raw.map(({ e, a, b }) => ({ id: U().uid(), name: String(e.name || ''), sec: Math.round((b - a) * 10) / 10, type: ok.includes(e.type) ? e.type : 'NNVA', waste: okWaste(e.type, e.waste),
         t: s15(e.t), u: s15(e.u), v: s15(e.v), w: s15(e.w), steps: Math.max(0, Math.round(U().num(e.steps))), note: '', ai: true }));
       if (!els.length) throw new Error('AI ไม่พบ element');
-      const st = blank(); st.station = x.station; st.name = x.station; st.elements = els; st.aiDraft = true;
+      const st = blank(); st.station = x.station; st.name = x.station; st.elements = els; st.aiDraft = true; st.aiVideoTyped = true;
+      const handsB = res.hands ? applyHands(els, raw.map(o => o.e)) : 0;
       if (res.ergo) { st.ergo.risk = ['low', 'medium', 'high'].includes(res.ergo.risk) ? res.ergo.risk : ''; st.ergo.notes = String(res.ergo.notes || ''); }
-      upd('hands');
-      try {
+      if (!handsB) upd('hands');
+      if (!handsB) try {
         const det = await window.CPS.sheet.call({ action: 'aidetail' }, { frames, elements: raw.map((o, i) => ({ i, name: els[i].name, start: o.a, end: o.b })) });
         if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
           e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
       } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
-      let sug = {}; try { upd('check'); const r = await classifyList(els, x.station); sug = r.map; if (r.full) st.aiTypeSig = elsSig(x.station, els); } catch (e) { sug = {}; }
+      const sug = {};   // ไม่ตรวจประเภทซ้ำอัตโนมัติ (AI วิดีโอใช้เกณฑ์ของโรงงานแล้ว) · กด "AI เสนอประเภท" เองได้
       const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st, sug }); x.draftId = did;
       upd('done', els.length + ' element' + (sound.length ? ' · 🔊' + sound.length : '') + (speech.length ? ' · 🗣' + speech.length : ''));
     } catch (e) { upd('err', e.message); }
@@ -744,11 +742,21 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     b.disabled = done; b.textContent = done ? '✓ AI ตรวจประเภทแล้ว' : '🤖 AI เสนอประเภท';
     b.title = done ? 'AI ตรวจขั้นตอนชุดนี้แล้ว — แก้ชื่อ เวลา ก้าว หรือแบบงานก่อน ถ้าต้องการตรวจใหม่ (ประหยัดเครดิต)' : 'ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว';
   }
+  // มือซ้าย/ขวา แบบงาน และเวลาเครื่อง ที่มากับคำขอเดียวกับการแบ่ง element (els[i] ↔ src[i])
+  function applyHands(els, src) {
+    let n = 0;
+    els.forEach((e, i) => { const it = src[i]; if (!it || !it.kind) return;
+      if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
+      e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : '';
+      const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; n++; });
+    return n;
+  }
   const autoChecked = new Set();
   async function autoCheck() {
     const ed = editing;
     if (!ed || !ed.aiDraft || autoChecked.has(ed.id) || !window.CPS.sheet.configured() || (submittedFor(ed) && unlockedId !== ed.id)) return;
     if (ed.aiTypeSig && ed.aiTypeSig === curSig()) return;   // ตรวจขั้นตอนชุดนี้ไปแล้ว
+    if (ed.aiVideoTyped) return;   // ประเภทมาจาก AI วิดีโอที่ใช้เกณฑ์ของโรงงานแล้ว — ไม่ตรวจซ้ำอัตโนมัติ (ประหยัดเครดิต)
     if (aiSugFor === ed.id && aiSug.size) return;
     autoChecked.add(ed.id);
     const btn = host.querySelector('#ts-aitype'), label = btn ? btn.textContent : '';
