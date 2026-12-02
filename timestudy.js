@@ -174,7 +174,7 @@
       </section>
 
       <section class="panel" id="ts-s-el"><div class="panelhead"><h2>Element <span id="ts-count">0</span></h2>
-        <div class="head-btns"><button id="ts-aitype" class="ghost" type="button" title="ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว">🤖 AI เสนอประเภท</button><button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div></div>
+        <div class="head-btns">${s.aiDraft ? '<small class="ai-done-note"><span class="ai-tag">AI</span> <span>ประเภท waste และความง่ายมาจาก AI วิดีโอแล้ว — ตรวจแล้วแก้ได้เลย</span></small>' : ''}<button id="ts-aitype" class="ghost" type="button"${s.aiDraft ? ' hidden' : ''} title="ส่งชื่อขั้นตอน เวลา และก้าวเดิน (ไม่มีภาพ) ให้ AI เสนอประเภท แล้วเลือกรับทีละแถว">🤖 AI เสนอประเภท</button><button id="ts-addrow" class="ghost" type="button">＋ แถว</button></div></div>
         <div id="ts-aitype-bar" class="ai-sug-bar" role="status" hidden></div>
         <div id="ts-table" class="tbl"></div>
         <div id="ts-metrics" class="mini-metrics"></div>
@@ -488,20 +488,22 @@
   function aiDraftAll() { try { return JSON.parse(localStorage.getItem(AID)) || []; } catch (e) { return []; } }
   function aiDraftPut(d) { const a = aiDraftAll(); a.push(d); try { localStorage.setItem(AID, JSON.stringify(a.slice(-30))); } catch (e) { U().toast('เก็บร่างจาก AI ไม่ได้ — พื้นที่ในเครื่องเต็ม'); } }
   function aiDraftDel(id) { try { localStorage.setItem(AID, JSON.stringify(aiDraftAll().filter(d => d.id !== id))); } catch (e) {} }
-  const ST_TXT = { wait: 'รอคิว', frames: 'กำลังตัดภาพ…', ai: 'AI กำลังแบ่ง element…', hands: 'AI กำลังร่างมือซ้าย/ขวา…', done: '✓ เสร็จ', err: '✗ ไม่สำเร็จ' };
+  const ST_TXT = { wait: 'รอคิว', frames: 'กำลังตัดภาพ…', sound: 'กำลังวิเคราะห์เสียง…', ai: 'AI กำลังแบ่ง element…', hands: 'AI กำลังร่างมือซ้าย/ขวา…', done: '✓ เสร็จ', err: '✗ ไม่สำเร็จ' };
   function stationCodes() { return [...new Set(D().listStations().map(r => String(r.station || '').trim()).concat(D().listStudies().map(x => String(x.station || '').trim())).filter(Boolean))].sort(); }
   function batchHtml() {
     if (!batch) return '';
     const { esc } = U(), run = batch.running, its = batch.items, need = its.filter(x => !String(x.station || '').trim()).length;
     return `<section class="panel ts-batch" id="ts-batch"><div class="panelhead"><h2>🎬 AI วิเคราะห์หลายคลิป</h2>${run ? '' : '<button type="button" class="linklike" id="tb-close">ปิด</button>'}</div>
       <div class="tb-body">
-        <p class="hint">เลือกวิดีโอได้หลายไฟล์ · คลิปไม่ถูกอัปโหลด — ส่งเฉพาะภาพนิ่งคลิปละไม่เกิน 40 ภาพ (ไม่ใช้เสียง) · AI ทำครั้งละ ${BATCH_PAR} คลิป · ผลแต่ละคลิปเป็นร่าง 1 รอบ รอคนตรวจและกดบันทึกเอง</p>
+        <p class="hint"><span>เลือกวิดีโอได้หลายไฟล์ · คลิปไม่ถูกอัปโหลด — ส่งภาพนิ่งคลิปละไม่เกิน 40 ภาพ · ผลแต่ละคลิปเป็นร่าง 1 รอบ เปิดตรวจได้ทันทีที่คลิปนั้นเสร็จ</span> · AI ×${BATCH_PAR}</p>
+        ${run ? '' : `<div class="tb-opts"><label><input type="checkbox" id="tb-sound"${batch.sound ? ' checked' : ''}> <span>ใช้เสียงเครื่องมือช่วยแบ่ง element (วิเคราะห์ในเครื่อง ไม่ส่งเสียงออก)</span></label>
+          <label><input type="checkbox" id="tb-speech"${batch.speech ? ' checked' : ''}> <span>ใช้เสียงพูดบรรยายในคลิป (ส่งเสียงให้ Gemini ถอดความ)</span></label></div>`}
         ${run ? '' : `<div class="tb-pick"><label class="filebtn ghost">＋ เลือกวิดีโอ<input id="tb-files" class="vh" type="file" accept="video/*" multiple></label>
           <label class="field tb-all"><span>สถานีของทุกคลิป</span><input id="tb-all" list="tb-codes" placeholder="เช่น GA-CAA-01" value="${esc(batch.all || '')}"></label></div>`}
         <datalist id="tb-codes">${stationCodes().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
         ${its.length ? `<ol class="tb-list">${its.map(x => `<li data-id="${x.id}" class="tb-${x.st}"><span class="tb-file" translate="no">${esc(x.name)}</span><small>${x.dur ? x.dur.toFixed(0) + ' วิ' : ''}</small>
           <input class="tb-st" list="tb-codes" value="${esc(x.station || '')}" placeholder="รหัสสถานี" aria-label="รหัสสถานีของ ${esc(x.name)}"${run || x.st === 'done' ? ' disabled' : ''}>
-          <span class="tb-state">${esc(ST_TXT[x.st] || '')}${x.msg ? ` <small>${esc(x.msg)}</small>` : ''}</span>${x.station && submittedFor({ station: x.station, name: x.station }) ? '<small class="tb-lock">🔒 <span>สถานีนี้ส่ง OIS แล้ว — ร่างจะเปิดแบบล็อก ต้องกด “แก้รอบนี้ต่อ” ก่อนบันทึก</span></small>' : ''}
+          <span class="tb-state">${esc(ST_TXT[x.st] || '')}${x.msg ? ` <small>${esc(x.msg)}</small>` : ''}</span>${x.draftId && aiDrafts().some(d => d.id === x.draftId) ? `<button type="button" class="ghost tb-open" data-aid="${x.draftId}">เปิดตรวจ</button>` : ''}${x.station && submittedFor({ station: x.station, name: x.station }) ? '<small class="tb-lock">🔒 <span>สถานีนี้ส่ง OIS แล้ว — ร่างจะเปิดแบบล็อก ต้องกด “แก้รอบนี้ต่อ” ก่อนบันทึก</span></small>' : ''}
           ${run || x.st === 'done' ? '' : '<button type="button" class="r-del tb-del" aria-label="เอาคลิปนี้ออก">✕</button>'}</li>`).join('')}</ol>` : '<p class="muted">ยังไม่ได้เลือกวิดีโอ</p>'}
         ${its.some(x => x.st !== 'done') ? `<div class="wf-btnrow"><button type="button" class="primary" id="tb-go"${run || !its.length || need ? ' disabled' : ''}>${run ? 'AI กำลังวิเคราะห์…' : `ส่งให้ AI วิเคราะห์ ${its.filter(x => x.st !== 'done').length} คลิป`}</button>${need && !run ? `<small class="muted">ใส่รหัสสถานีให้ครบก่อน (ขาด ${need} คลิป)</small>` : ''}</div>` : ''}
       </div></section>`;
@@ -516,17 +518,28 @@
       <p class="hint" style="margin:8px 16px 12px">เปิดตรวจทีละรอบ แก้ให้ถูกแล้วกด “บันทึกค่า” — ถ้าต้องการดูคลิปประกอบ ให้เลือกไฟล์เดิมในส่วนวิดีโอ</p></section>`;
   }
   function batchRow(id) {
-    const x = batch && batch.items.find(i => i.id === id), li = host && host.querySelector(`.tb-list li[data-id="${id}"]`);
+    const x = batch && batch.items.find(i => i.id === id), li = host && !editing && host.querySelector(`.tb-list li[data-id="${id}"]`);
     if (!x || !li) return;
     li.className = 'tb-' + x.st; li.querySelector('.tb-state').innerHTML = U().esc(ST_TXT[x.st] || '') + (x.msg ? ` <small>${U().esc(x.msg)}</small>` : '');
+    if (x.draftId && !li.querySelector('.tb-open')) { li.querySelector('.tb-state').insertAdjacentHTML('afterend', `<button type="button" class="ghost tb-open" data-aid="${x.draftId}">เปิดตรวจ</button>`); wireDrafts(li); }
+    // กล่อง "ร่างจาก AI รอตรวจ" อัปเดตทันทีที่มีคลิปเสร็จ
+    const box = host.querySelector('.ts-aidrafts'), html = aiDraftsHtml();
+    if (box) box.outerHTML = html; else if (html) host.querySelector('#ts-batch').insertAdjacentHTML('afterend', html);
+    const nb = host.querySelector('.ts-aidrafts'); if (nb) wireDrafts(nb);
+  }
+  function wireDrafts(root) {
+    root.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { const d = aiDrafts().find(x => x.id === b.dataset.aid); if (!d) return renderList();
+      editing = structuredClone(d.s); openAiDraft = d.id; renderEditor(); scrollTo(0, 0);
+      U().toast(batch && batch.running ? 'ร่างจาก AI — ตรวจแล้วกด “บันทึกค่า” · คลิปที่เหลือยังวิเคราะห์ต่อ กลับมาที่รายการเพื่อดูความคืบหน้า' : 'ร่างจาก AI — ตรวจ element เวลา และประเภท แล้วกด “บันทึกค่า”', 6000); });
+    root.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
   }
   function wireBatch() {
-    const ob = host.querySelector('#ts-batch-open'); if (ob) ob.onclick = () => { if (!batch) batch = { items: [], running: false, all: '' }; renderList(); const p = host.querySelector('#ts-batch'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-    host.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { const d = aiDrafts().find(x => x.id === b.dataset.aid); if (!d) return renderList();
-      editing = structuredClone(d.s); openAiDraft = d.id; renderEditor(); scrollTo(0, 0); U().toast('ร่างจาก AI — ตรวจ element เวลา และประเภท แล้วกด “บันทึกค่า”', 6000); });
-    host.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
+    const ob = host.querySelector('#ts-batch-open'); if (ob) ob.onclick = () => { if (!batch) batch = { items: [], running: false, all: '', sound: true, speech: false }; renderList(); const p = host.querySelector('#ts-batch'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    wireDrafts(host);
     if (!batch) return;
     const cl = host.querySelector('#tb-close'); if (cl) cl.onclick = () => { batch = null; renderList(); };
+    const so = host.querySelector('#tb-sound'); if (so) so.onchange = () => { batch.sound = so.checked; };
+    const sp = host.querySelector('#tb-speech'); if (sp) sp.onchange = () => { batch.speech = sp.checked; };
     const all = host.querySelector('#tb-all'); if (all) all.onchange = () => { batch.all = all.value.trim(); batch.items.forEach(x => { if (x.st !== 'done' && (!x.station || x.auto)) { x.station = batch.all; x.auto = true; } }); renderList(); };
     const fi = host.querySelector('#tb-files'); if (fi) fi.onchange = async () => {
       const files = [...fi.files].filter(f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|avi)$/i.test(f.name));
@@ -552,8 +565,18 @@
     try {
       upd('frames'); clip = await clipVideo(x.file);
       const v = clip.v, dur = Math.round(v.duration * 10) / 10, frames = await grabFrames(v, 40, 384);
+      let sound = [], speech = [];
+      if (batch.sound || batch.speech) {
+        upd('sound');
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+          let buf; try { buf = await ac.decodeAudioData(await x.file.arrayBuffer()); } finally { try { ac.close(); } catch (e) {} }
+          if (batch.sound) sound = detectBursts(buf);
+          if (batch.speech) { const tr = await window.CPS.sheet.call({ action: 'transcribe' }, { audio: await speechWav(buf, 600), mime: 'audio/wav', duration: dur }); if (tr.ok) speech = (tr.speech || []).filter(s0 => s0 && s0.text); }
+        } catch (e) { /* คลิปไม่มีเสียงหรืออ่านเสียงไม่ได้ — ใช้ภาพอย่างเดียว */ }
+      }
       upd('ai');
-      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, name: x.station, sound: [], speech: [] });
+      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, name: x.station, sound: sound.map(e => [e.start, e.end]), speech: speech.map(s0 => ({ start: +s0.start || 0, end: +s0.end || 0, text: String(s0.text).slice(0, 200) })) });
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       const ok = ['VA', 'NNVA', 'NVA'], s15 = n => { n = parseInt(n, 10); return n >= 1 && n <= 5 ? String(n) : ''; };
       const raw = (res.elements || []).map(e => ({ e, a: U().num(e.start), b: U().num(e.end) })).filter(o => o.b - o.a > 0);
@@ -568,15 +591,15 @@
         if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
           e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
       } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
-      aiDraftPut({ id: U().uid(), at: Date.now(), scope: scopeId(), file: x.name, s: st });
-      upd('done', els.length + ' element');
+      const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st }); x.draftId = did;
+      upd('done', els.length + ' element' + (sound.length ? ' · 🔊' + sound.length : '') + (speech.length ? ' · 🗣' + speech.length : ''));
     } catch (e) { upd('err', e.message); }
     finally { if (clip) URL.revokeObjectURL(clip.url); }
   }
   async function runBatch() {
     const todo = batch.items.filter(x => x.st !== 'done');
     if (!todo.length || todo.some(x => !String(x.station || '').trim())) return;
-    if (!await U().ask('ส่งภาพนิ่งจากคลิปที่เลือกให้ AI วิเคราะห์? (คลิปละไม่เกิน 40 ภาพ ไม่ส่งเสียง) — ผลแต่ละคลิปเป็นร่างรอตรวจ 1 รอบ', [])) return;
+    if (!await U().ask(batch.speech ? 'ส่งภาพนิ่งและเสียงพูดจากคลิปที่เลือกให้ AI วิเคราะห์? (คลิปละไม่เกิน 40 ภาพ · เสียงพูดส่งให้ Gemini ถอดความ) — ผลแต่ละคลิปเป็นร่างรอตรวจ 1 รอบ' : 'ส่งภาพนิ่งจากคลิปที่เลือกให้ AI วิเคราะห์? (คลิปละไม่เกิน 40 ภาพ · เสียงเครื่องมือวิเคราะห์ในเครื่อง ไม่ส่งออก) — ผลแต่ละคลิปเป็นร่างรอตรวจ 1 รอบ', [])) return;
     batch.running = true; renderList();
     const q = todo.slice(); todo.forEach(x => { x.st = 'wait'; x.msg = ''; });
     await Promise.all(Array.from({ length: Math.min(BATCH_PAR, q.length) }, async () => { while (q.length) await runOne(q.shift()); }));

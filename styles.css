@@ -889,3 +889,8 @@ tr.ai-row .ai-take,#an-target .ai-sug .ai-take{min-height:32px;padding:2px 12px;
   .dz-grid section.panel{margin-bottom:12px}
 }
 details.wf-panel{overflow:clip}
+.tb-opts{display:grid;gap:6px;margin:4px 0 10px;font-size:14px}
+.tb-opts label{display:flex;gap:8px;align-items:center;margin:0}
+.tb-opts input{width:18px;height:18px;min-height:0;flex:none}
+.tb-list .tb-open{min-height:32px;padding:2px 12px;font-size:13px}
+.ai-done-note{font-size:13px;color:#123d63;max-width:360px;line-height:1.4}
