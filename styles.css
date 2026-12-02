@@ -855,3 +855,22 @@ tr.ai-row .ai-take,#an-target .ai-sug .ai-take{min-height:32px;padding:2px 12px;
 .ap-chip .ap-redo-t{font-weight:600;white-space:nowrap}
 .dz-leg.dz-redo{display:block;color:#8a4b00;margin-top:4px}
 .dz-toplist b>span[translate="no"]{display:inline;text-align:left}
+/* AI batch: several clips → one draft round each, reviewed by a person */
+.ts-batch .tb-body{padding:4px 16px 14px}
+.tb-pick{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:6px 0 10px}
+.tb-pick .tb-all{flex:1 1 220px;margin:0}
+.tb-list{margin:0 0 10px;padding-left:22px;display:grid;gap:8px}
+.tb-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.tb-list .tb-file{font-weight:600;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-list .tb-st{width:150px}
+.tb-list .tb-state{font-size:13px;color:var(--muted)}
+.tb-list li.tb-done .tb-state{color:#12735a;font-weight:600}
+.tb-list li.tb-err .tb-state{color:#b3261e;font-weight:600}
+.tb-list li.tb-frames .tb-state,.tb-list li.tb-ai .tb-state,.tb-list li.tb-hands .tb-state{color:#0b4f8a;font-weight:600}
+.ts-aidrafts{border-color:#c5e4fa;background:#f5faff}
+.ts-aidrafts .panelhead h2 span:last-child{color:var(--muted);font-weight:600}
+/* 8 wastes on NVA rows */
+.r-waste{display:block;width:100%;max-width:220px;margin-top:6px;font-size:13px;min-height:32px;padding:4px 8px;border-color:#e6b3ab;color:#8f2a1d}
+.r-waste[hidden]{display:none}
+.ai-sug .ai-waste{font-size:12px;font-weight:600;color:#123d63}
+.tb-list .tb-lock{flex-basis:100%;color:#566a7d;font-size:12px}

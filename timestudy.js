@@ -24,7 +24,7 @@
   const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
   let tsQuery = '';
   const submittedFor = s => { const k = s ? D().group.key(s) : ''; return k ? D().listStations().find(r => D().group.key(r) === k && r.wf && r.wf.approval && r.wf.approval.submitted) || null : null; };
-  function leave() { saveDraft(); cleanupVideo(); editing = null; laps = []; }
+  function leave() { saveDraft(); cleanupVideo(); editing = null; laps = []; openAiDraft = null; }
 
   // มิติคะแนนความง่ายในการทำงาน (1 = ยากสุด, 5 = ง่ายสุด) — เกณฑ์ตามตัวอย่างอ้างอิงเท่าที่ระบุไว้
   const DIMS = [
@@ -89,12 +89,14 @@
       ${dr ? `<div class="ts-draft" role="status"><span>มีร่าง Time Study ที่ยังไม่ได้บันทึก · ${esc(dr.s.station || dr.s.name || 'ไม่มีชื่อ')} · ${(dr.s.elements || []).length} element · ${U().dateTxt(dr.at, true)}</span><button class="primary" id="ts-draft-go">กู้คืนร่าง</button><button id="ts-draft-drop">ทิ้งร่าง</button></div>` : ''}
       <div class="page-head">
         <div><h1>ศึกษางาน & จับเวลา</h1></div>
-        ${can ? '<button class="primary" id="ts-new">＋ บันทึกใหม่</button>' : ''}
+        ${can ? `<div class="head-btns">${window.CPS.sheet.configured() ? '<button class="ghost" id="ts-batch-open" type="button">🎬 AI วิเคราะห์หลายคลิป</button>' : ''}<button class="primary" id="ts-new">＋ บันทึกใหม่</button></div>` : ''}
       </div>
+      ${can ? batchHtml() + aiDraftsHtml() : ''}
       ${!can ? '<div class="ro-banner">👁️ โหมดวิเคราะห์ (อ่านอย่างเดียว) — รวมข้อมูลหลายทีม</div>' : ''}
       ${studies.length > 3 ? '<label class="list-search"><span class="vh">ค้นหา</span><input type="search" id="ts-q" placeholder="ค้นหาสถานี / ชื่องาน / ผู้ปฏิบัติงาน"></label>' : ''}
       ${!studies.length ? '<div class="blank">ยังไม่มี Time Study ในพื้นที่นี้</div>' : '<p class="hint" style="margin:0 0 12px">รอบจับเวลาที่ใช้รหัสสถานีเดียวกันจะถูกรวมเป็นกลุ่มเดียว และคำนวณค่าเฉลี่ยให้อัตโนมัติ</p>' + blocks.join('')}`;
     const nb = host.querySelector('#ts-new'); if (nb) nb.onclick = () => { editing = blank(); renderEditor(); scrollTo(0, 0); };
+    if (can) wireBatch();
     const dg = host.querySelector('#ts-draft-go'); if (dg) dg.onclick = () => { const d = readDraft(); if (!d) return renderList(); editing = d.s; snaps.set(editing, ''); laps = []; renderEditor(); scrollTo(0, 0); U().toast('กู้คืนร่างแล้ว — วิดีโอไม่ถูกเก็บในร่าง ถ้าจะจับเวลาต่อให้เลือกไฟล์วิดีโอเดิมอีกครั้ง', 7000); };
     const dd = host.querySelector('#ts-draft-drop'); if (dd) dd.onclick = async () => { if (await U().ask('ทิ้งร่าง Time Study นี้? ข้อมูลในร่างจะหายถาวร', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { dropDraft(); renderList(); } };
     host.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = structuredClone(D().listStudies().find(s => s.id === b.dataset.edit)); renderEditor(); scrollTo(0, 0); });
@@ -425,7 +427,7 @@
     if (!window.CPS.sheet.configured()) { U().toast('เครื่องนี้ยังไม่เชื่อมข้อมูลกลาง — ขอลิงก์สำหรับทีมจากผู้ดูแลระบบ'); return; }
     const yes = async m => !!(await U().ask(m, []));
     const useSpeech = !!(host.querySelector('#ts-speech') || {}).checked;
-    if (!await yes(useSpeech ? 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) และเสียงพูดในคลิป ไปให้ Google Gemini วิเคราะห์ ผ่าน Apps Script ของคุณ?' : 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) ไปให้ Google Gemini วิเคราะห์ ผ่าน Apps Script ของคุณ?')) return;
+    if (!await yes(useSpeech ? 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) และเสียงพูดในคลิป ไปให้ AI วิเคราะห์ ผ่าน Apps Script ของคุณ?' : 'ส่งภาพนิ่งจากวิดีโอนี้ (สูงสุด 40 ภาพ) ไปให้ AI วิเคราะห์ ผ่าน Apps Script ของคุณ?')) return;
     if (editing.elements.length && !await yes('แทนที่ element ที่มีอยู่ด้วยผลจาก AI?')) return;
     aiBusy = true; const btn = host.querySelector('#ts-ai'); const label = btn.textContent; btn.disabled = true;
     try {
@@ -452,7 +454,7 @@
       const ok = ['VA', 'NNVA', 'NVA']; const s15 = n => { n = parseInt(n, 10); return n >= 1 && n <= 5 ? String(n) : ''; };
       const els = (res.elements || []).map(e => ({
         id: U().uid(), name: String(e.name || ''), sec: Math.max(0, Math.round((U().num(e.end) - U().num(e.start)) * 10) / 10),
-        type: ok.includes(e.type) ? e.type : 'NNVA', t: s15(e.t), u: s15(e.u), v: s15(e.v), w: s15(e.w), steps: Math.max(0, Math.round(U().num(e.steps))), note: '', ai: true, _span: [U().num(e.start), U().num(e.end)]
+        type: ok.includes(e.type) ? e.type : 'NNVA', waste: okWaste(e.type, e.waste), t: s15(e.t), u: s15(e.u), v: s15(e.v), w: s15(e.w), steps: Math.max(0, Math.round(U().num(e.steps))), note: '', ai: true, _span: [U().num(e.start), U().num(e.end)]
       })).filter(e => e.sec > 0);
       const spans = els.map(e => { const sp = e._span; delete e._span; return sp; });
       if (!els.length) throw new Error('AI ไม่พบ element');
@@ -477,6 +479,111 @@
       const b3 = host.querySelector('#ts-ai'); if (b3) { b3.disabled = false; b3.textContent = label; }
     } catch (e) { U().toast('AI วิเคราะห์ไม่สำเร็จ: ' + e.message); btn.textContent = label; btn.disabled = false; }
     aiBusy = false;
+  }
+
+  // ---- AI วิเคราะห์หลายคลิป: ตัดภาพในเครื่อง ส่งให้ AI ครั้งละ 3 คลิป · ผลเป็นร่างรอตรวจ 1 รอบต่อคลิป (ไม่บันทึกเอง) ----
+  const AID = 'cps-ie-ts-aidrafts-v1', BATCH_PAR = 3;
+  let batch = null, openAiDraft = null;   // batch = { items: [{ id, file, name, station, dur, st, msg }], running }
+  function aiDrafts() { try { const a = JSON.parse(localStorage.getItem(AID)) || []; return a.filter(d => d && d.s && d.scope === scopeId()); } catch (e) { return []; } }
+  function aiDraftAll() { try { return JSON.parse(localStorage.getItem(AID)) || []; } catch (e) { return []; } }
+  function aiDraftPut(d) { const a = aiDraftAll(); a.push(d); try { localStorage.setItem(AID, JSON.stringify(a.slice(-30))); } catch (e) { U().toast('เก็บร่างจาก AI ไม่ได้ — พื้นที่ในเครื่องเต็ม'); } }
+  function aiDraftDel(id) { try { localStorage.setItem(AID, JSON.stringify(aiDraftAll().filter(d => d.id !== id))); } catch (e) {} }
+  const ST_TXT = { wait: 'รอคิว', frames: 'กำลังตัดภาพ…', ai: 'AI กำลังแบ่ง element…', hands: 'AI กำลังร่างมือซ้าย/ขวา…', done: '✓ เสร็จ', err: '✗ ไม่สำเร็จ' };
+  function stationCodes() { return [...new Set(D().listStations().map(r => String(r.station || '').trim()).concat(D().listStudies().map(x => String(x.station || '').trim())).filter(Boolean))].sort(); }
+  function batchHtml() {
+    if (!batch) return '';
+    const { esc } = U(), run = batch.running, its = batch.items, need = its.filter(x => !String(x.station || '').trim()).length;
+    return `<section class="panel ts-batch" id="ts-batch"><div class="panelhead"><h2>🎬 AI วิเคราะห์หลายคลิป</h2>${run ? '' : '<button type="button" class="linklike" id="tb-close">ปิด</button>'}</div>
+      <div class="tb-body">
+        <p class="hint">เลือกวิดีโอได้หลายไฟล์ · คลิปไม่ถูกอัปโหลด — ส่งเฉพาะภาพนิ่งคลิปละไม่เกิน 40 ภาพ (ไม่ใช้เสียง) · AI ทำครั้งละ ${BATCH_PAR} คลิป · ผลแต่ละคลิปเป็นร่าง 1 รอบ รอคนตรวจและกดบันทึกเอง</p>
+        ${run ? '' : `<div class="tb-pick"><label class="filebtn ghost">＋ เลือกวิดีโอ<input id="tb-files" class="vh" type="file" accept="video/*" multiple></label>
+          <label class="field tb-all"><span>สถานีของทุกคลิป</span><input id="tb-all" list="tb-codes" placeholder="เช่น GA-CAA-01" value="${esc(batch.all || '')}"></label></div>`}
+        <datalist id="tb-codes">${stationCodes().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+        ${its.length ? `<ol class="tb-list">${its.map(x => `<li data-id="${x.id}" class="tb-${x.st}"><span class="tb-file" translate="no">${esc(x.name)}</span><small>${x.dur ? x.dur.toFixed(0) + ' วิ' : ''}</small>
+          <input class="tb-st" list="tb-codes" value="${esc(x.station || '')}" placeholder="รหัสสถานี" aria-label="รหัสสถานีของ ${esc(x.name)}"${run || x.st === 'done' ? ' disabled' : ''}>
+          <span class="tb-state">${esc(ST_TXT[x.st] || '')}${x.msg ? ` <small>${esc(x.msg)}</small>` : ''}</span>${x.station && submittedFor({ station: x.station, name: x.station }) ? '<small class="tb-lock">🔒 <span>สถานีนี้ส่ง OIS แล้ว — ร่างจะเปิดแบบล็อก ต้องกด “แก้รอบนี้ต่อ” ก่อนบันทึก</span></small>' : ''}
+          ${run || x.st === 'done' ? '' : '<button type="button" class="r-del tb-del" aria-label="เอาคลิปนี้ออก">✕</button>'}</li>`).join('')}</ol>` : '<p class="muted">ยังไม่ได้เลือกวิดีโอ</p>'}
+        ${its.some(x => x.st !== 'done') ? `<div class="wf-btnrow"><button type="button" class="primary" id="tb-go"${run || !its.length || need ? ' disabled' : ''}>${run ? 'AI กำลังวิเคราะห์…' : `ส่งให้ AI วิเคราะห์ ${its.filter(x => x.st !== 'done').length} คลิป`}</button>${need && !run ? `<small class="muted">ใส่รหัสสถานีให้ครบก่อน (ขาด ${need} คลิป)</small>` : ''}</div>` : ''}
+      </div></section>`;
+  }
+  function aiDraftsHtml() {
+    const list = aiDrafts(); if (!list.length) return '';
+    const { esc, fmt } = U();
+    return `<section class="panel ts-aidrafts"><div class="panelhead"><h2><span class="ai-tag">AI</span> ร่างจาก AI รอตรวจ <span>${list.length}</span></h2></div>
+      <div class="recent">${list.map(d => { const t = U().totals(d.s.elements); return `<div class="recent-row ts-row"><span class="tag" translate="no">${esc(d.s.station || '—')}</span>
+        <small translate="no">${esc(d.file || '')}</small><em>${(d.s.elements || []).length} element · ${fmt(t.ct)} วิ</em>
+        <span class="row-btns"><button class="primary" data-aid="${d.id}">เปิดตรวจ</button><button class="r-del" data-aidel="${d.id}" aria-label="ทิ้งร่างนี้">✕</button></span></div>`; }).join('')}</div>
+      <p class="hint" style="margin:8px 16px 12px">เปิดตรวจทีละรอบ แก้ให้ถูกแล้วกด “บันทึกค่า” — ถ้าต้องการดูคลิปประกอบ ให้เลือกไฟล์เดิมในส่วนวิดีโอ</p></section>`;
+  }
+  function batchRow(id) {
+    const x = batch && batch.items.find(i => i.id === id), li = host && host.querySelector(`.tb-list li[data-id="${id}"]`);
+    if (!x || !li) return;
+    li.className = 'tb-' + x.st; li.querySelector('.tb-state').innerHTML = U().esc(ST_TXT[x.st] || '') + (x.msg ? ` <small>${U().esc(x.msg)}</small>` : '');
+  }
+  function wireBatch() {
+    const ob = host.querySelector('#ts-batch-open'); if (ob) ob.onclick = () => { if (!batch) batch = { items: [], running: false, all: '' }; renderList(); const p = host.querySelector('#ts-batch'); if (p) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    host.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { const d = aiDrafts().find(x => x.id === b.dataset.aid); if (!d) return renderList();
+      editing = structuredClone(d.s); openAiDraft = d.id; renderEditor(); scrollTo(0, 0); U().toast('ร่างจาก AI — ตรวจ element เวลา และประเภท แล้วกด “บันทึกค่า”', 6000); });
+    host.querySelectorAll('[data-aidel]').forEach(b => b.onclick = async () => { if (await U().ask('ทิ้งร่างจาก AI นี้? (ไม่กระทบ Time Study ที่บันทึกแล้ว)', [], { ok: 'ทิ้งร่าง', cancel: 'เก็บไว้', danger: true })) { aiDraftDel(b.dataset.aidel); renderList(); } });
+    if (!batch) return;
+    const cl = host.querySelector('#tb-close'); if (cl) cl.onclick = () => { batch = null; renderList(); };
+    const all = host.querySelector('#tb-all'); if (all) all.onchange = () => { batch.all = all.value.trim(); batch.items.forEach(x => { if (x.st !== 'done' && (!x.station || x.auto)) { x.station = batch.all; x.auto = true; } }); renderList(); };
+    const fi = host.querySelector('#tb-files'); if (fi) fi.onchange = async () => {
+      const files = [...fi.files].filter(f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|avi)$/i.test(f.name));
+      for (const f of files) batch.items.push({ id: U().uid(), file: f, name: f.name, station: batch.all || '', auto: !!batch.all, dur: 0, st: 'wait', msg: '' });
+      renderList();
+      for (const x of batch.items) if (!x.dur && x.file) { try { x.dur = await clipDuration(x.file); } catch (e) { x.msg = 'เปิดไฟล์นี้ไม่ได้'; } }
+      renderList();
+    };
+    host.querySelectorAll('.tb-st').forEach(inp => inp.onchange = () => { const x = batch.items.find(i => i.id === inp.closest('li').dataset.id); if (x) { x.station = inp.value.trim(); x.auto = false; renderList(); } });
+    host.querySelectorAll('.tb-del').forEach(b => b.onclick = () => { batch.items = batch.items.filter(i => i.id !== b.closest('li').dataset.id); renderList(); });
+    const go = host.querySelector('#tb-go'); if (go) go.onclick = runBatch;
+  }
+  function clipVideo(file) {
+    return new Promise((ok, no) => {
+      const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true;
+      const url = URL.createObjectURL(file); v.onloadedmetadata = () => ok({ v, url }); v.onerror = () => { URL.revokeObjectURL(url); no(new Error('เปิดวิดีโอไม่ได้')); }; v.src = url;
+    });
+  }
+  async function clipDuration(file) { const { v, url } = await clipVideo(file); const d = v.duration; URL.revokeObjectURL(url); return d; }
+  async function runOne(x) {
+    const upd = (st, msg) => { x.st = st; x.msg = msg || ''; batchRow(x.id); };
+    let clip = null;
+    try {
+      upd('frames'); clip = await clipVideo(x.file);
+      const v = clip.v, dur = Math.round(v.duration * 10) / 10, frames = await grabFrames(v, 40, 384);
+      upd('ai');
+      const res = await window.CPS.sheet.call({ action: 'ai' }, { frames, duration: dur, name: x.station, sound: [], speech: [] });
+      if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
+      const ok = ['VA', 'NNVA', 'NVA'], s15 = n => { n = parseInt(n, 10); return n >= 1 && n <= 5 ? String(n) : ''; };
+      const raw = (res.elements || []).map(e => ({ e, a: U().num(e.start), b: U().num(e.end) })).filter(o => o.b - o.a > 0);
+      const els = raw.map(({ e, a, b }) => ({ id: U().uid(), name: String(e.name || ''), sec: Math.round((b - a) * 10) / 10, type: ok.includes(e.type) ? e.type : 'NNVA', waste: okWaste(e.type, e.waste),
+        t: s15(e.t), u: s15(e.u), v: s15(e.v), w: s15(e.w), steps: Math.max(0, Math.round(U().num(e.steps))), note: '', ai: true }));
+      if (!els.length) throw new Error('AI ไม่พบ element');
+      const st = blank(); st.station = x.station; st.name = x.station; st.elements = els; st.aiDraft = true;
+      if (res.ergo) { st.ergo.risk = ['low', 'medium', 'high'].includes(res.ergo.risk) ? res.ergo.risk : ''; st.ergo.notes = String(res.ergo.notes || ''); }
+      upd('hands');
+      try {
+        const det = await window.CPS.sheet.call({ action: 'aidetail' }, { frames, elements: raw.map((o, i) => ({ i, name: els[i].name, start: o.a, end: o.b })) });
+        if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
+          e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
+      } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
+      aiDraftPut({ id: U().uid(), at: Date.now(), scope: scopeId(), file: x.name, s: st });
+      upd('done', els.length + ' element');
+    } catch (e) { upd('err', e.message); }
+    finally { if (clip) URL.revokeObjectURL(clip.url); }
+  }
+  async function runBatch() {
+    const todo = batch.items.filter(x => x.st !== 'done');
+    if (!todo.length || todo.some(x => !String(x.station || '').trim())) return;
+    if (!await U().ask('ส่งภาพนิ่งจากคลิปที่เลือกให้ AI วิเคราะห์? (คลิปละไม่เกิน 40 ภาพ ไม่ส่งเสียง) — ผลแต่ละคลิปเป็นร่างรอตรวจ 1 รอบ', [])) return;
+    batch.running = true; renderList();
+    const q = todo.slice(); todo.forEach(x => { x.st = 'wait'; x.msg = ''; });
+    await Promise.all(Array.from({ length: Math.min(BATCH_PAR, q.length) }, async () => { while (q.length) await runOne(q.shift()); }));
+    batch.running = false;
+    const n = batch.items.filter(x => x.st === 'done').length, bad = batch.items.filter(x => x.st === 'err').length;
+    if (!editing) renderList();
+    U().toast((bad ? 'AI วิเคราะห์เสร็จ แต่บางคลิปไม่สำเร็จ — ดูเหตุผลในรายการคลิป' : 'AI วิเคราะห์เสร็จ — เปิดตรวจได้ที่ “ร่างจาก AI รอตรวจ”') + ` (${n}/${n + bad})`, 8000);
   }
 
   function updateClock() {
@@ -542,14 +649,17 @@
   // ---- AI เสนอประเภท VA/NNVA/NVA จากชื่อขั้นตอน (ไม่มีภาพ) · ข้อเสนอเก็บเฉพาะในหน้านี้ ไม่บันทึก จนกว่าผู้ใช้กด "ใช้" ----
   const aiSug = new Map(); let aiSugFor = null, aiTypeBusy = false;
   const sugOf = e => (editing && aiSugFor === editing.id && e.id ? aiSug.get(e.id) : null);
+  // ข้อเสนอต่างจากที่เลือก: ประเภทต่าง หรือเป็น NVA เหมือนกันแต่ AI ระบุ waste ที่ยังไม่ได้เลือก
+  const sugDiff = (e, g) => !!g && (g.type !== e.type || (g.type === 'NVA' && !!g.waste && g.waste !== e.waste));
+  const takeSug = (e, g) => { e.type = g.type; if (g.type === 'NVA' && g.waste) e.waste = g.waste; else if (g.type !== 'NVA') delete e.waste; };
   function aiTypeBar() {
     const bar = host.querySelector('#ts-aitype-bar'); if (!bar) return;
-    const list = editing ? editing.elements : [], diff = list.filter(e => { const g = sugOf(e); return g && g.type !== e.type; });
+    const list = editing ? editing.elements : [], diff = list.filter(e => sugDiff(e, sugOf(e)));
     const blank = diff.filter(e => !e.type);
     if (!diff.length) { bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false;
     bar.innerHTML = `<span><b>AI</b> เสนอประเภทต่างจากที่เลือก ${diff.length} แถว${blank.length ? ` (ยังไม่ระบุ ${blank.length} แถว)` : ''} — ตรวจแล้วกด “ใช้” ทีละแถว</span>${blank.length ? `<button type="button" class="ghost ai-take-blank">ใช้กับแถวที่ยังไม่ระบุ (${blank.length})</button>` : ''}<button type="button" class="linklike ai-sug-hide">ซ่อนข้อเสนอ</button>`;
-    const tb = bar.querySelector('.ai-take-blank'); if (tb) tb.onclick = () => { blank.forEach(e => { e.type = aiSug.get(e.id).type; aiSug.delete(e.id); }); renderTable(); saveDraft(); };
+    const tb = bar.querySelector('.ai-take-blank'); if (tb) tb.onclick = () => { blank.forEach(e => { takeSug(e, aiSug.get(e.id)); aiSug.delete(e.id); }); renderTable(); saveDraft(); };
     bar.querySelector('.ai-sug-hide').onclick = () => { aiSug.clear(); renderTable(); };
   }
   async function aiTypes() {
@@ -563,7 +673,7 @@
       const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: editing.station || editing.name || '', elements: els });
       if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
       if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
-      let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { aiSug.set(e.id, { type: x.type, why: x.why }); if (x.type !== e.type) n++; } });
+      let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { const g = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
       renderTable();
       U().toast(n ? `AI เสนอประเภทต่างจากที่เลือก ${n} แถว — ตรวจแล้วกด “ใช้” ทีละแถว` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
     } catch (e) { U().toast('AI เสนอประเภทไม่สำเร็จ: ' + e.message); }
@@ -571,6 +681,10 @@
   }
   // ---- ตารางงานมาตรฐาน (Standardized Work Combination Table) ----
   const KINDS = [['manual', 'งานมือ'], ['walk', 'เดิน'], ['wait', 'รอ'], ['auto', 'เครื่องจักร']];
+  // ความสูญเปล่า 8 ประการ (ระบุเฉพาะขั้นตอน NVA)
+  const WASTES = [['defect', 'ของเสีย / งานแก้'], ['overprod', 'ผลิตเกิน'], ['waiting', 'รอคอย'], ['talent', 'ไม่ใช้ศักยภาพคน'], ['transport', 'ขนย้าย'], ['inventory', 'ของค้าง / สต็อกเกิน'], ['motion', 'เคลื่อนไหวเกินจำเป็น'], ['extra', 'กระบวนการเกินจำเป็น']];
+  const wasteName = k => (WASTES.find(w => w[0] === k) || [, ''])[1];
+  const okWaste = (type, w) => type === 'NVA' && WASTES.some(x => x[0] === w) ? w : '';
   function kindOf(e) {
     if (e.kind && KINDS.some(k => k[0] === e.kind)) return e.kind;
     const n = String(e.name || '');
@@ -789,13 +903,17 @@
     const checkSec = () => { const bad = sec.validity.badInput || (sec.value !== '' && !(parseFloat(sec.value) >= 0)); sec.classList.toggle('bad', bad); sec.setAttribute('aria-invalid', bad); return !bad; };
     sec.oninput = () => { e.sec = checkSec() ? sec.value : ''; refreshMetrics(); };
     const type = tr.querySelector('.r-type');
-    const paintType = () => { type.classList.toggle('need', !e.type); type.querySelectorAll('button').forEach(b => { const on = b.dataset.ty === e.type; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
+    type.insertAdjacentHTML('afterend', `<select class="r-waste" aria-label="ความสูญเปล่าแบบไหน แถว ${i + 1}"><option value="">— ความสูญเปล่าแบบไหน —</option>${WASTES.map(w => `<option value="${w[0]}">${w[1]}</option>`).join('')}</select>`);
+    const ws = tr.querySelector('.r-waste'); ws.value = e.type === 'NVA' ? (e.waste || '') : '';
+    ws.onchange = () => { if (ws.value) e.waste = ws.value; else delete e.waste; saveDraft(); };
+    const paintType = () => { ws.hidden = e.type !== 'NVA'; if (e.type !== 'NVA') delete e.waste; ws.value = e.waste || ''; type.classList.toggle('need', !e.type); type.querySelectorAll('button').forEach(b => { const on = b.dataset.ty === e.type; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
     type.querySelectorAll('button').forEach(b => b.onclick = () => { e.type = e.type === b.dataset.ty ? '' : b.dataset.ty; paintType(); refreshMetrics(); saveDraft(); });
     paintType();
-    { const sg = sugOf(e); if (sg && sg.type !== e.type) {
+    { const sg = sugOf(e); if (sugDiff(e, sg)) {
       const tyc = (U().TYPES.find(x => x.k === sg.type) || {}).color || '#4f6478';
-      type.insertAdjacentHTML('afterend', `<div class="ai-sug"><b>AI</b> <span class="ai-ty" style="--c:${tyc}">${sg.type}</span><small>${U().esc(sg.why || '')}</small><button type="button" class="ai-take">ใช้ ${sg.type}</button></div>`);
-      tr.querySelector('.ai-take').onclick = () => { e.type = sg.type; aiSug.delete(e.id); renderTable(); saveDraft(); };
+      const wn = sg.waste ? wasteName(sg.waste) : '';
+      ws.insertAdjacentHTML('afterend', `<div class="ai-sug"><b>AI</b> <span class="ai-ty" style="--c:${tyc}">${sg.type}</span>${wn ? `<span class="ai-waste">${U().esc(wn)}</span>` : ''}<small>${U().esc(sg.why || '')}</small><button type="button" class="ai-take">ใช้</button></div>`);
+      tr.querySelector('.ai-take').onclick = () => { takeSug(e, sg); aiSug.delete(e.id); renderTable(); saveDraft(); };
     } }
     const stp = tr.querySelector('.r-steps'); stp.value = e.steps ?? ''; stp.oninput = () => { e.steps = stp.value; refreshMetrics(); };
     const op = tr.querySelector('.r-op'); op.value = e.op || 1; op.oninput = () => { e.op = Math.max(1, Math.min(9, parseInt(op.value, 10) || 1)); renderSwct(); };
@@ -875,6 +993,7 @@
     if (oldKey && oldKey !== key) G.flow(oldKey);
     const f = G.flow(key); const n = G.roundsOf(key).length;
     U().toast(f ? `บันทึกแล้ว · ${editing.station} รวม ${n} รอบ → อัปเดตสมดุลสถานี${f.job === 'created' ? ' และสร้างงานวิเคราะห์' : f.job === 'updated' ? ' และ Before ของงานวิเคราะห์' : ''}ให้แล้ว` : 'บันทึกค่า Time Study แล้ว (ไม่เก็บวิดีโอ)');
+    if (openAiDraft) { aiDraftDel(openAiDraft); openAiDraft = null; }
     dropDraft(); cleanupVideo(); editing = null; renderList();
   }
 
