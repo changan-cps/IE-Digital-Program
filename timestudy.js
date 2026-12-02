@@ -489,7 +489,7 @@
       // ตรวจประเภทซ้ำจากชื่อขั้นตอน (อัตโนมัติ) — ความเห็นต่างขึ้นเป็นกล่องสีฟ้าให้คนเลือก
       try {
         const b4 = host.querySelector('#ts-ai'); if (b4) b4.textContent = 'AI กำลังตรวจประเภทซ้ำ…';
-        if (editing.elements === els) { const map = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { editing.aiTypeSig = curSig(); const n = setSuggestions(map); renderTable(); if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
+        if (editing.elements === els) { const r = await classifyList(els, editing.station || editing.name); if (editing.elements === els) { if (r.full) editing.aiTypeSig = curSig(); const n = setSuggestions(r.map); renderTable(); if (!r.full) U().toast(partialMsg(r), 7000); else if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000); } }
       } catch (e) { /* ตรวจซ้ำไม่สำเร็จ — ผลจากวิดีโอยังใช้ได้ */ }
       const b3 = host.querySelector('#ts-ai'); if (b3) { b3.disabled = false; b3.textContent = label; }
     } catch (e) { U().toast('AI วิเคราะห์ไม่สำเร็จ: ' + e.message); btn.textContent = label; btn.disabled = false; }
@@ -606,7 +606,7 @@
         if (det.ok) (det.items || []).forEach(it => { const e = els[parseInt(it && it.i, 10)]; if (!e) return; if (KINDS.some(k => k[0] === it.kind)) e.kind = it.kind;
           e.mach = it.kind === 'auto' && U().num(it.mach) > 0 ? Math.round(U().num(it.mach) * 10) / 10 : ''; const l = handOf(it.lh), r = handOf(it.rh); if (l) e.lh = l; if (r) e.rh = r; });
       } catch (e) { /* มือซ้าย/ขวาไม่สำเร็จ — element ยังใช้ได้ */ }
-      let sug = {}; try { upd('check'); sug = await classifyList(els, x.station); st.aiTypeSig = elsSig(x.station, els); } catch (e) { sug = {}; }
+      let sug = {}; try { upd('check'); const r = await classifyList(els, x.station); sug = r.map; if (r.full) st.aiTypeSig = elsSig(x.station, els); } catch (e) { sug = {}; }
       const did = U().uid(); aiDraftPut({ id: did, at: Date.now(), scope: scopeId(), file: x.name, s: st, sug }); x.draftId = did;
       upd('done', els.length + ' element' + (sound.length ? ' · 🔊' + sound.length : '') + (speech.length ? ' · 🗣' + speech.length : ''));
     } catch (e) { upd('err', e.message); }
@@ -703,12 +703,15 @@
   }
   async function classifyList(list, station) {
     const els = list.map((e, i) => ({ i, name: String(e.name || '').trim(), sec: U().num(e.sec), steps: U().num(e.steps), kind: kindOf(e) })).filter(x => x.name);
-    if (!els.length) return {};
+    if (!els.length) return { map: {}, got: 0, want: 0, full: true };
     const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: station || '', elements: els });
     if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
-    const out = {}; (res.items || []).forEach(x => { const e = list[x.i]; if (e && e.id && ['VA', 'NNVA', 'NVA'].includes(x.type)) out[e.id] = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; });
-    return out;
+    const map = {}; (res.items || []).forEach(x => { const e = list[x.i]; if (e && e.id && els.some(y => y.i === x.i) && ['VA', 'NNVA', 'NVA'].includes(x.type)) map[e.id] = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; });
+    const got = Object.keys(map).length;
+    // ตอบว่างหรือไม่ครบ ≠ "เห็นตรงกัน" — ไม่ถือว่าตรวจแล้ว จึงกดตรวจใหม่ได้
+    return { map, got, want: els.length, full: got >= els.length };
   }
+  const partialMsg = r => 'AI ตอบได้ไม่ครบ — กด “AI เสนอประเภท” เพื่อตรวจใหม่' + ` (${r.got}/${r.want})`;
   function setSuggestions(map) {
     if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
     let n = 0; editing.elements.forEach(e => { const g = map[e.id]; if (g) { aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
@@ -733,10 +736,10 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     const btn = host.querySelector('#ts-aitype'), label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'AI กำลังตรวจประเภทซ้ำ…'; }
     try {
-      const map = await classifyList(ed.elements, ed.station || ed.name);
+      const r = await classifyList(ed.elements, ed.station || ed.name);
       if (editing !== ed) return;
-      ed.aiTypeSig = curSig(); const n = setSuggestions(map); renderTable(); saveDraft();
-      if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000);
+      if (r.full) ed.aiTypeSig = curSig(); const n = setSuggestions(r.map); renderTable(); saveDraft();
+      if (!r.full) U().toast(partialMsg(r), 7000); else if (n) U().toast('AI ตรวจประเภทซ้ำแล้ว — มีแถวที่เห็นต่าง ดูกล่องสีฟ้า' + ` (${n})`, 7000);
     } catch (e) { /* ตรวจไม่สำเร็จ — กดปุ่ม "AI เสนอประเภท" เองได้ */ }
     finally { const b2 = host.querySelector('#ts-aitype'); if (b2 && editing === ed) { b2.disabled = false; b2.textContent = label || b2.textContent; aiTypeBtnState(); } }
   }
@@ -749,13 +752,11 @@ const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h 
     if (!els.length) { U().toast('ใส่ชื่อขั้นตอนก่อน แล้วค่อยให้ AI เสนอประเภท'); return; }
     aiTypeBusy = true; const btn = host.querySelector('#ts-aitype'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'AI กำลังดูขั้นตอน…' + ` (${els.length})`;
     try {
-      const res = await window.CPS.sheet.call({ action: 'aiclassify' }, { station: editing.station || editing.name || '', elements: els });
-      if (!res.ok) throw new Error(res.error || 'AI ตอบกลับผิดปกติ');
-      if (aiSugFor !== editing.id) { aiSug.clear(); aiSugFor = editing.id; }
-      let n = 0; (res.items || []).forEach(x => { const e = list[x.i]; if (e && ['VA', 'NNVA', 'NVA'].includes(x.type)) { const g = { type: x.type, waste: okWaste(x.type, x.waste), why: x.why }; aiSug.set(e.id, g); if (sugDiff(e, g)) n++; } });
-      editing.aiTypeSig = curSig(); saveDraft();
+      const r = await classifyList(list, editing.station || editing.name || '');
+      const n = setSuggestions(r.map);
+      if (r.full) editing.aiTypeSig = curSig(); saveDraft();
       renderTable();
-      U().toast(n ? 'AI เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว' + ` (${n})` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
+      U().toast(!r.full ? partialMsg(r) : n ? 'AI เสนอประเภทต่างจากที่เลือก — ตรวจแล้วกด “ใช้” ทีละแถว' + ` (${n})` : 'AI เห็นตรงกับประเภทที่เลือกไว้ทุกแถว');
     } catch (e) { U().toast('AI เสนอประเภทไม่สำเร็จ: ' + e.message); }
     aiTypeBusy = false; btn.disabled = false; btn.textContent = label; aiTypeBtnState();
   }
