@@ -65,7 +65,7 @@
       <div class="page-head">
         <div><h1>${esc(L('title'))}</h1>
           <p class="muted">${esc([sc.workshop, sc.group, sc.team].filter(Boolean).join(' · ') || L('all'))}</p></div>
-        ${can ? `<div class="head-btns">${editMode ? `<button class="ghost" id="sb-cancel">${esc(L('cancel'))}</button>` : ''}${rows.length ? `<button class="ghost" id="sb-edit" aria-pressed="${editMode}">${esc(L(editMode ? 'done' : 'edit'))}</button>` : ''}<button class="primary" id="sb-add">${esc(L('add'))}</button></div>` : ''}
+        <div class="head-btns">${rows.length && !editMode ? `<button class="ghost" id="sb-xct">Export Excel</button>` : ''}${can ? `${editMode ? `<button class="ghost" id="sb-cancel">${esc(L('cancel'))}</button>` : ''}${rows.length ? `<button class="ghost" id="sb-edit" aria-pressed="${editMode}">${esc(L(editMode ? 'done' : 'edit'))}</button>` : ''}<button class="primary" id="sb-add">${esc(L('add'))}</button>` : ''}</div>
       </div>
       ${!can ? `<div class="ro-banner">${esc(L('ro'))}</div>` : ''}
       ${inbox(rows)}
@@ -82,6 +82,7 @@
     host.querySelectorAll('.wf-open').forEach(b => b.onclick = () => window.CPSWorkflow.open(b.dataset.wf, host, () => render(host)));
     host.querySelectorAll('.sb-chart').forEach(b => b.onclick = () => openCharts(b.dataset.st));
     host.querySelectorAll('.sb-line-swct').forEach(b => b.onclick = () => openLineSwct(b.dataset.key));
+    { const xb = host.querySelector('#sb-xct'); if (xb) xb.onclick = () => window.CPSExportCT && window.CPSExportCT.open(); }
     host.querySelectorAll('.sb-model-edit').forEach(b => b.onclick = async () => {
       const list = D().listStations().filter(r => lineKey(r) === b.dataset.key); if (!list.length) return;
       const cur = D().modelLabel(list[0]), M = D().MODELS;
