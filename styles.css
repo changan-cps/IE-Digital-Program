@@ -988,3 +988,14 @@ details.sb-inbox:not([open])>summary{border-bottom:0}
 /* round 40 P3 — no orphan KPI cards */
 .sb-summary{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 @media(max-width:1100px){.dz-cards{grid-template-columns:repeat(2,1fr)}}
+/* round 41 — phone dashboard: 2x2 KPI, 44px links; small links/counts */
+@media(max-width:480px){
+  .cards.dz-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dz-cards .stat{padding:12px}
+  .dz-cards .stat strong{font-size:22px}
+  .dz-cards .stat>span{font-size:12px}
+  .dz-att .linklike{min-height:44px}
+}
+.sb-model-edit{min-height:36px;padding:6px 8px}
+@media(max-width:720px){.sb-model-edit{min-height:44px}}
+.dz-body td small{font-size:12px}
