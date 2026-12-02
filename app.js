@@ -90,6 +90,14 @@
   }
 
   // ---------- CRUD used by modules ----------
+  // แก้เฉพาะช่องที่ระบุของรายการเดียว โดยไม่ประทับพื้นที่ปัจจุบัน (ใช้แก้รุ่น/ย้ายทีมทีละหลายรายการ) · ต้องเป็นผู้แก้ไขได้
+  function patchRec(kind, id, fields) {
+    if (!canEdit()) return null;
+    const col = store[kind] || [], i = col.findIndex(x => x.id === id); if (i < 0) return null;
+    const rec = Object.assign({}, col[i], fields, { updatedAt: Date.now() }); col[i] = rec;
+    persist(); syncPush(kind, rec); return rec;
+  }
+  const allRecs = kind => (store[kind] || []).slice();
   function upsert(kind, rec) {
     if (!canEdit()) { toast('โหมดวิเคราะห์ (อ่านอย่างเดียว) — บันทึกได้เฉพาะระดับทีม'); return rec; }
     const col = store[kind];
@@ -142,16 +150,21 @@
     if (k && job.autoBefore !== false) { const mr = maxRoundOf(k); if (mr) return { ct: totals(mr.elements).ct, els: mr.elements || [], src: 'study', n: roundsOf(k).length }; }
     return { ct: totals(job.before || []).ct, els: job.before || [], src: 'manual' };
   }
+  // รุ่นรถที่ใช้ในโรงงาน · "C857 EV" → รุ่น C857 / รุ่นย่อย EV · เลือก "อื่นๆ" แล้วพิมพ์เองได้
+  const MODELS = ['C857 EV', 'C857 REEV', 'PHEV', 'B216'];
+  const splitModel = label => { const t = String(label || '').trim().replace(/\s+/g, ' '); const i = t.indexOf(' '); return i < 0 ? { model: t, submodel: '' } : { model: t.slice(0, i), submodel: t.slice(i + 1) }; };
+  const modelLabel = r => [r && r.model, r && r.submodel].filter(x => x && x !== '-').join(' ');
   function flowFromStation(code, opt) {
     const k = String(code || '').trim().toLowerCase(); if (!k || !canEdit()) return null;
     const rounds = roundsOf(k); const agg = aggregate(rounds); if (!agg) return null;
     const label = (agg.latest.station || agg.latest.name || '').trim();
     const out = { stationRows: 0, stationCreated: false, job: 'kept' };
     const rows = listStations().filter(r => String(r.station || '').trim().toLowerCase() === k);
-    if (rows.length) rows.forEach(r => { r.ct = agg.ctMax; r.rounds = agg.n; upsert('stations', r); out.stationRows++; });
+    const pm = agg.latest.model ? splitModel(agg.latest.model) : null;   // รุ่นที่เลือกไว้ใน Time Study รอบล่าสุด
+    if (rows.length) rows.forEach(r => { r.ct = agg.ctMax; r.rounds = agg.n; if (pm && pm.model) { r.model = pm.model; r.submodel = pm.submodel; } upsert('stations', r); out.stationRows++; });
     else {
       const last = listStations().slice(-1)[0];
-      upsert('stations', { id: uid(), model: last ? last.model : 'B216', submodel: last ? last.submodel : 'EV', station: label, jph: last ? last.jph : 22, ct: agg.ctMax, rounds: agg.n, ois: '', oisDesc: agg.latest.name && agg.latest.name !== label ? agg.latest.name : '' });
+      upsert('stations', { id: uid(), model: pm && pm.model ? pm.model : last ? last.model : 'B216', submodel: pm && pm.model ? pm.submodel : last ? last.submodel : 'EV', station: label, jph: last ? last.jph : 22, ct: agg.ctMax, rounds: agg.n, ois: '', oisDesc: agg.latest.name && agg.latest.name !== label ? agg.latest.name : '' });
       out.stationCreated = true; out.stationRows = 1;
     }
     const mr = maxRoundOf(k);
@@ -929,7 +942,7 @@
     util: { $, $$, uid, esc, ud, num, round1, fmt, TYPES, totals, toast, ask, dateTxt },
     applyShell,
     data: {
-      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, approvalChip, savingStatus,
+      listStudies, listJobs, listStations, upsert, remove, removeUndo, canEdit, ctInfo, ctOf, statusOf, beforeOf, approvalOf, approvalDots, approvalText, approvalChip, savingStatus, MODELS, splitModel, modelLabel, patchRec, allRecs,
       group: { key: gkey, roundsOf, aggregate, flow: flowFromStation },
       advise, balance, RULES,
       approval: { get: () => (store.approval = store.approval || {}), save: () => persist() },

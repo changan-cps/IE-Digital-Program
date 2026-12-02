@@ -111,7 +111,7 @@
   // รอบใหม่ของสถานีเดิม: คัดลอกชื่อขั้นตอน ประเภท และคะแนนมาให้ เหลือแค่จับเวลา
   function newRound(prev) {
     const n = blank();
-    n.station = prev.station || prev.name || ''; n.name = prev.name || ''; n.operator = prev.operator || ''; n.analyst = prev.analyst || '';
+    n.station = prev.station || prev.name || ''; n.name = prev.name || ''; n.operator = prev.operator || ''; n.analyst = prev.analyst || ''; n.model = prev.model || D().modelLabel(D().listStations().find(r => D().group.key(r) === D().group.key(prev))) || '';
     n.elements = (prev.elements || []).map(e => ({ id: U().uid(), name: e.name, sec: '', type: e.type, t: e.t || '', u: e.u || '', v: e.v || '', w: e.w || '', note: '' }));
     return n;
   }
@@ -134,7 +134,9 @@
           ${fld('รหัสสถานี (ใช้รวมรอบจับเวลา)', 'station', s.station || '', 'เช่น CA-05A')}
           ${fld('ชื่องาน / กระบวนการ', 'name', s.name, 'เช่น ประกอบฝาปั๊ม')}
           ${fld('ผู้ปฏิบัติงาน', 'operator', s.operator)}
-          ${fld('ผู้วิเคราะห์', 'analyst', s.analyst)}
+          ${(() => { const M = D().MODELS, cur = s.model || '', other = !!cur && !M.includes(cur);
+            return `<label class="field"><span>รุ่นรถ (Model)</span><select id="ts-model"><option value="">— เลือกรุ่น —</option>${M.map(m => `<option value="${esc(m)}"${m === cur ? ' selected' : ''}>${esc(m)}</option>`).join('')}<option value="__other"${other ? ' selected' : ''}>อื่นๆ (ระบุ)</option></select>
+              <input id="ts-model-other" placeholder="ระบุรุ่น เช่น C857 PHEV" value="${other ? esc(cur) : ''}"${other ? '' : ' hidden'} style="margin-top:6px"></label>`; })()}
           ${fld('วันที่', 'date', s.date, '', 'date')}
         </div>
       </section>
@@ -206,6 +208,9 @@
       <section class="panel ts-after" id="ts-s-ease" data-fold="จะแสดงเมื่อมีเวลา element อย่างน้อย 1 แถว"><div class="panelhead"><h2><button type="button" class="ts-tog">สรุปคะแนนความง่ายในการทำงาน</button></h2><small class="ts-sum"></small></div><div id="ts-ease"></div></section>`;
 
     // field bindings
+    { const ms = host.querySelector('#ts-model'), mo = host.querySelector('#ts-model-other');
+      ms.onchange = () => { const o = ms.value === '__other'; mo.hidden = !o; s.model = o ? mo.value.trim() : ms.value; if (o) mo.focus(); saveDraft(); };
+      mo.oninput = () => { s.model = mo.value.trim(); saveDraft(); }; }
     host.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.value; if (inp.dataset.f === 'station') renderSwct(); saveDraft(); });
     host.querySelector('#ts-back').onclick = async () => {
       if (isDirty() && !(await U().ask('ยังไม่ได้บันทึก Time Study นี้ — ออกโดยไม่บันทึก? (ร่างยังเก็บไว้ในเครื่อง กู้คืนได้จากหน้ารายการ)', [], { ok: 'ออก (เก็บร่างไว้)', cancel: 'อยู่ต่อ' }))) return;
