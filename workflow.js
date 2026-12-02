@@ -271,7 +271,7 @@
     if (can) {
       head.querySelector('#lb-jph').onchange = e => { lb.targetJph = e.target.value; lb.saved = false; saveRec(); render(); };
       head.querySelector('#lb-limit').onchange = e => { lb.limit = e.target.value; lb.saved = false; saveRec(); render(); };
-      const row = el('div', 'wf-btnrow'); row.style.marginTop = '12px';
+      const row = el('div', 'wf-btnrow lb-actions'); row.style.marginTop = '12px';
       const use = el('button', 'ghost', noValid ? 'คืนค่า CT เดิม' : 'ใช้ข้อเสนอของระบบ'); use.onclick = () => { applyProp(); lb.saved = false; saveRec(); render(); };
       if (noValid) use.title = 'ไม่มีการย้ายงานที่ใช้ได้ — ปุ่มนี้คืนค่า CT หลังปรับเป็นค่าเดิมของทุกสถานี';
       const ok = el('button', 'primary', '');

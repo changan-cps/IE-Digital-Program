@@ -225,10 +225,11 @@
       const anyNow = TDIMS.some(([k]) => tg[k] && tg[k].now !== '' && tg[k].now != null);
       const from = src ? `<span>ดึงจาก Time Study</span> · <span>รอบที่ใช้</span>: ${src.n} · ${U().esc(U().dateTxt(src.at))}` : anyNow ? '<span>ค่าที่กรอกเอง — ยังไม่ได้ดึงจาก Time Study</span>' : '';
       const lines = [];
-      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span> (<span>แถว</span>: ${nOff}) · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนจาก Time Study" ด้านบน</span>'}</p>`);
-      if (low.length) lines.push(`<p><span>⚠ เป้าหมายต้องสูงกว่าคะแนนก่อนปรับปรุง — ตั้งเป้าใหม่</span> (<span>แถว</span>: ${low.length})</p>`);
-      // สถานะทั้งหมดอยู่ในกล่องเดียว · ที่มาของคะแนนเป็นบรรทัดเล็กท้ายกล่อง
-      box.innerHTML = lines.length ? `<div class="g-warn">${lines.join('')}${from ? `<p class="g-from">${from}</p>` : ''}</div>` : from ? `<p class="g-from">${from}</p>` : '';
+      const dimNames = ks => ks.map(k => `<span>${(TDIMS.find(x => x[0] === k) || [, k])[1]}</span>`).join(', ');
+      if (nOff) lines.push(`<p><span>⚠ คะแนนที่บันทึกไม่ตรงกับ Time Study ล่าสุด</span>: ${dimNames(keys)} · ${lockedBy(editing) ? '<span>งานนี้ล็อกตาม OIS ที่ส่งแล้ว — อัปเดตได้เมื่อถอนการส่งหรือถูกส่งกลับแก้ไข</span>' : '<span>กดปุ่ม "ดึงคะแนนจาก Time Study" ด้านบน</span>'}</p>`);
+      // ค่าที่ผิด (เป้าไม่สูงกว่าคะแนนตอนนี้) = แดง แยกจากสถานะ "ข้อมูลไม่ล่าสุด" (ส้ม) · บอกชื่อมิติ ไม่ใช่จำนวนแถว
+      const err = low.length ? `<div class="g-err" role="alert"><p><span>✕ เป้าหมายต้องสูงกว่าคะแนนตอนนี้ — แก้ช่องที่ขึ้นสีแดง</span>: ${dimNames(low)}</p></div>` : '';
+      box.innerHTML = err + (lines.length ? `<div class="g-warn">${lines.join('')}${from ? `<p class="g-from">${from}</p>` : ''}</div>` : from ? `<p class="g-from">${from}</p>` : '');
       const pb = el.querySelector('.pull'); if (pb) pb.classList.toggle('g-hot', nOff > 0);
     };
     el.querySelectorAll('tr[data-k]').forEach(tr => {
