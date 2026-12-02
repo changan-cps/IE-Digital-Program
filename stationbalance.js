@@ -161,7 +161,7 @@
     const peek = items.slice(0, 4).map(x => x.r.station).join(', ') + (items.length > 4 ? ' …' : '');
     return `<details class="panel sb-inbox"${open ? ' open' : ''}><summary class="panelhead"><h2>รออนุมัติ OIS (${items.length})${mine ? ` · ถึงตาฝ่ายคุณ ${n}` : ''}</h2><small class="muted sb-peek" translate="no">${esc(peek)}</small></summary>
       <div class="sb-inbox-tools"><label class="sb-myflow">ฝ่ายของฉัน <select id="sb-myflow"><option value="">— ทุกฝ่าย —</option>${FL.map(f => `<option value="${f.key}"${f.key === mine ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
-      <ul class="sb-inbox-list">${items.map(x => `<li class="${mine && x.f && x.f.key === mine ? 'mine' : ''}"><b translate="no">${esc(x.r.station)}</b> ${x.r.wf.newOis ? `<span class="muted" translate="no">${esc(x.r.wf.newOis.code)}</span> · ` : ''}${x.r.wf.approval.ct ? `<span>CT ${x.r.wf.approval.ct.before ? U().fmt(x.r.wf.approval.ct.before) + ' → ' : ''}${U().fmt(x.r.wf.approval.ct.ct)} วิ</span> · ` : ''}${D().approvalChip(x.r.wf, { dept: true, dots: true })}${mine && x.f && x.f.key === mine ? ' <span class="adv prog">ถึงตาคุณ</span>' : ''}<button type="button" class="ghost wf-open" data-wf="${esc(x.r.id)}" aria-label="${esc(L('step'))} ${esc(x.r.station)}">${esc(L('step'))}</button></li>`).join('')}</ul></details>`;
+      <ul class="sb-inbox-list">${items.map(x => `<li class="${mine && x.f && x.f.key === mine ? 'mine' : ''}"><b translate="no">${esc(x.r.station)}</b> ${x.r.wf.newOis ? `<span class="muted" translate="no">${esc(x.r.wf.newOis.code)}</span> · ` : ''}${x.r.wf.approval.ct ? `<span>CT ${x.r.wf.approval.ct.before ? U().fmt(x.r.wf.approval.ct.before) + ' → ' : ''}${U().fmt(x.r.wf.approval.ct.ct)} วิ</span> · ` : ''}${D().approvalChip(x.r.wf, { dept: true })}${mine && x.f && x.f.key === mine ? ' <span class="adv prog">ถึงตาคุณ</span>' : ''}<button type="button" class="ghost wf-open" data-wf="${esc(x.r.id)}" aria-label="${esc(L('step'))} ${esc(x.r.station)}">${esc(L('step'))}</button></li>`).join('')}</ul></details>`;
   }
   function openWorkflow(id, opt) { window.CPS.showTab('stations'); const h = host || document.getElementById('tab-stations'); window.CPSWorkflow.open(id, h, () => render(h), Object.assign({ top: true }, opt)); }
   function sumCard(label, val, unit, color, codes) {
@@ -208,7 +208,7 @@
     const lockRow = !!(r.wf && r.wf.approval && r.wf.approval.submitted);
     if (!can || lockRow) {
       return `<tr${lockRow && can ? ' class="sb-locked" title="OIS รออนุมัติ — แก้ไม่ได้"' : ''}>
-        <td class="sb-st">${esc(r.station)}</td><td class="sb-team">${esc(r.team)}</td><td class="sb-jph">${esc(r.jph)}</td>
+        <td class="sb-st">${esc(r.station)}${r.ois ? `<small class="sb-st-ois" translate="no">${esc(r.ois)}</small>` : ''}</td><td class="sb-team">${esc(r.team)}</td><td class="sb-jph">${esc(r.jph)}</td>
         <td class="sb-takt">${fmt(t)} วิ</td><td class="sb-ctv"><b>${fmt(ci.ct)} วิ</b>${srcNote(ci)}</td><td class="sb-load">${bar}</td>
         <td class="sb-ois"><b>${esc(r.ois)}</b>${r.wf && r.wf.approval && r.wf.approval.submitted && r.wf.newOis ? `<small class="sb-newois">→ ${esc(r.wf.newOis.code)} รออนุมัติ</small>` : ''}<small>${U().ud(r.oisDesc)}</small></td>${wfBtn}${can ? '<td title="ล็อก: OIS รออนุมัติ">🔒</td>' : ''}</tr>`;
     }

@@ -818,9 +818,11 @@
     const av = approvalOf(w);
     if (av.n >= 5) return '<span class="ap-chip ok">✓ อนุมัติครบ 5/5</span>';
     const FL = (window.CPSWorkflow && window.CPSWorkflow.FLOWS) || [], f = FL[av.firstPending];
-    let lab = approvalText(av); if (opt && opt.dept && f) lab = lab.replace(/^(รอ Flow \d+)/, '$1 · ' + f.name.split('·').pop().trim());
+    // วลีเดียว: รอ Flow n (· ฝ่าย) · k/5 — ถ้ามีฝ่ายที่ต้องอนุมัติใหม่: ไม่ซ้ำ 0/5 แต่บอก "↺ อนุมัติใหม่ x ฝ่าย"
+    let lab = av.redo && !av.n && av.firstPending >= 0 ? `รอ Flow ${av.firstPending + 1}` : approvalText(av); if (opt && opt.dept && f) lab = lab.replace(/^(รอ Flow \d+)/, '$1 · ' + f.name.split('·').pop().trim());
+    if (av.redo) lab += ` · ↺ อนุมัติใหม่ ${av.redo} ฝ่าย`;
     const tip = av.redo ? 'ต้องอนุมัติใหม่: ' + FLOW_KEYS.map((k, i) => av.why[k] ? 'Flow ' + (i + 1) : '').filter(Boolean).join(', ') : '';
-    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${opt && opt.dots ? approvalDots(w) : ''}${av.redo ? `<span class="ap-redo-t">↺ ต้องอนุมัติใหม่ ${av.redo}</span>` : ''}</span>`;
+    return `<span class="ap-chip pend"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span>${opt && opt.dots ? approvalDots(w) : ''}</span>`;
   }
   // สถานะของสถานีชุดเดียวทั้งแอป (ชิปในตาราง · การ์ดสรุป · แดชบอร์ด)
   function statusOf(r) {

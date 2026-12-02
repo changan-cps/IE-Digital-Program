@@ -66,7 +66,7 @@
       j.autoBefore = true; } }
     host.innerHTML = `
       <div class="page-head"><div><h1>วิเคราะห์งาน</h1></div>
-        <div class="head-btns"><button id="an-back" class="ghost">← กลับ</button><button id="an-ai" class="ghost">🤖 AI ร่างข้อเสนอ</button><button id="an-print" class="ghost">พิมพ์/PDF</button><button id="an-save" class="primary">บันทึก</button></div></div>
+        <div class="head-btns"><button id="an-back" class="ghost">← กลับ</button><button id="an-ai" class="ghost">🤖 AI<span class="hide-sm"> ร่างข้อเสนอ</span></button><button id="an-print" class="ghost"><span class="hide-sm">พิมพ์/</span>PDF</button><button id="an-save" class="primary">บันทึก</button></div></div>
       <section id="an-report" class="panel"></section>
       <section class="panel"><div class="panelhead"><h2>ข้อมูลงาน</h2></div>
         <div class="field-grid">

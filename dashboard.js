@@ -330,7 +330,7 @@
     const { esc, fmt } = U(), s = t('s');
     if (!kz.length) return `<div class="blank">${esc(t('noJobsPeriod'))}</div>`;
     const top = kz.slice().sort((a, b) => b.red - a.red).slice(0, 6), mx = Math.max(...top.map(k => k.red), 1);
-    return `<ol class="dz-toplist">${top.map(k => `<li><div><b>${U().ud(k.j.name || k.j.station || '—')}</b><small class="muted">${esc([k.j.team, k.j.station].filter(Boolean).join(' · '))} · ${esc(U().dateTxt(k.j.date))}</small></div>
+    return `<ol class="dz-toplist">${top.map(k => `<li><div><b translate="no">${esc(k.j.station || '') || U().ud(k.j.name || '—')}</b><small class="muted">${k.j.station && k.j.name ? U().ud(k.j.name) + ' · ' : ''}${esc(U().dateTxt(k.j.date))}</small></div>
       <div class="dz-topbar"><i class="${(D().savingStatus(k.j) || {}).key || 'ns'}" style="width:${Math.max(2, k.red / mx * 100)}%"></i></div>
       <span><b>−${fmt(k.red)} ${s}</b><small>${fmt(k.bf)} → ${fmt(k.af)} ${s} (−${fmt(k.pct)}%)</small>${D().savingStatus(k.j).chip}</span></li>`).join('')}</ol>`;
   }

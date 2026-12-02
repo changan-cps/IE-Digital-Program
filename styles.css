@@ -952,3 +952,36 @@ details.sb-inbox:not([open])>summary{border-bottom:0}
   .sb-table.ro td.sb-wf>button{flex:1;min-height:40px;padding:6px 10px}
   .sb-table.ro tr{padding:10px 14px}
 }
+/* round 40 — tablet station table, Top-5 rows, phone fixes */
+.sb-st-ois{display:none;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+@media(min-width:721px) and (max-width:1199px){
+  .sb-table.ro{min-width:0}
+  .sb-table.ro th:nth-child(2),.sb-table.ro th:nth-child(3),.sb-table.ro th:nth-child(7),
+  .sb-table.ro td.sb-team,.sb-table.ro td.sb-jph,.sb-table.ro td.sb-ois{display:none}
+  .sb-table.ro .sb-st-ois{display:block}
+  .sb-table.ro .sb-rounds{white-space:normal}
+  .sb-table.ro td.sb-wf{white-space:normal;min-width:190px}
+  .sb-table.ro td.sb-wf .ap-chip,.sb-table.ro td.sb-wf .adv{display:flex;width:max-content;max-width:100%;margin:0 0 6px}
+  .sb-table.ro td.sb-wf>button{margin:0 6px 0 0}
+}
+.dz-toplist li{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+.dz-toplist li>div:first-child{grid-column:1;grid-row:1}
+.dz-toplist li>span{grid-column:2;grid-row:1 / span 2;align-self:start}
+.dz-toplist li>.dz-topbar{grid-column:1;grid-row:2}
+.dz-toplist li>div:first-child small{white-space:normal}
+@media(max-width:720px){
+  .sb-table.ro td.sb-wf .adv{flex-basis:100%;width:max-content;max-width:100%}
+  .sb-table.ro td.sb-wf>button{white-space:nowrap}
+  #ph-before .el-table thead,#ph-after .el-table thead{display:none}
+  #ph-before .el-table tr,#ph-after .el-table tr{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;padding:8px 0;border-bottom:1px solid #eef2f6}
+  #ph-before .el-table td,#ph-after .el-table td{border:0;padding:0}
+  #ph-before .el-table td.idx,#ph-after .el-table td.idx{grid-row:1 / span 2;align-self:center;width:auto}
+  #ph-before .el-table td:nth-child(2),#ph-after .el-table td:nth-child(2){grid-column:2 / -1}
+  #ph-before .el-table .r-sec,#ph-after .el-table .r-sec{max-width:none;width:100%}
+  #ph-before .el-table .r-type,#ph-after .el-table .r-type{width:100%}
+}
+@media(max-width:560px){
+  .hide-sm{display:none}
+  #tab-analysis .page-head:has(#an-save) .head-btns button{white-space:nowrap;padding-left:8px;padding-right:8px}
+}
+.dz-toplist li>div:first-child small span{display:inline;text-align:left}
