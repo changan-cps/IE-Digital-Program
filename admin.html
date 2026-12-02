@@ -10,7 +10,7 @@
 <title>CPS IE Studio · ผู้ดูแลระบบ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=202612030130">
+<link rel="stylesheet" href="styles.css?v=202612030200">
 <style>
   .adm{max-width:860px;margin:0 auto;padding:18px 16px 40px}
   .adm .panel{padding:16px 18px;margin-bottom:16px}
@@ -111,6 +111,8 @@
     <h2>7. AI</h2>
     <div id="ai-keys" class="ai-keys"></div>
     <div class="table-scroll"><table class="ai-table"><thead><tr><th>ฟีเจอร์</th><th>ใช้ AI ของ</th><th>ระดับการคิด (Claude)</th></tr></thead><tbody id="ai-routes"></tbody></table></div>
+    <label class="ai-chk"><input id="ai-free" type="checkbox"> ใช้ Gemini (โควตาฟรี) ก่อนทุกฟีเจอร์ — โควตาฟรีหมดแล้วใช้ Claude อัตโนมัติ (ช่อง "ใช้ AI ของ" ด้านบนจะใช้เมื่อปิดข้อนี้)</label>
+    <p id="ai-freeout" class="muted" hidden></p>
     <label class="ai-chk"><input id="ai-fb" type="checkbox"> ถ้าเจ้าที่เลือกเรียกไม่ได้หรือใช้งบครบ ให้ใช้อีกเจ้าแทนอัตโนมัติ</label>
     <div class="ai-grid">
       <label>รุ่น Claude<input id="ai-cm" type="text" spellcheck="false" autocomplete="off"></label>
@@ -127,6 +129,6 @@
 </div>
 
 <div id="toast" role="status"></div>
-<script src="admin.js?v=202612030130"></script>
+<script src="admin.js?v=202612030200"></script>
 </body>
 </html>

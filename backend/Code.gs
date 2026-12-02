@@ -495,6 +495,7 @@ var AI_FEATURES = [
 var DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';
 // ระดับการคิดของ Claude ต่อฟีเจอร์ ('' = ค่าตั้งต้นของฟีเจอร์นั้น) · ต่ำ = ใช้ token น้อย ถูกกว่า
 var AI_EFFORTS = ['low', 'medium', 'high'];
+var GEM_FREE_OUT = 'gem_free_out';   // แคช: โควตาฟรีของ Gemini หมด (1 ชม.)
 // เกณฑ์ประเภทขั้นตอนที่โรงงานกำหนด (เจ้าของระบบยืนยัน 2026-12-02) · ใช้ก่อนนิยามทั่วไป ทั้ง AI วิดีโอและ AI อ่านชื่อขั้นตอน
 var PLANT_TYPE_RULES =
   'เกณฑ์ของโรงงาน (ใช้ก่อนนิยามทั่วไปเสมอ):\n' +
@@ -516,6 +517,7 @@ function aiConfig_() {
   return {
     routes: routes, effort: effort,
     fallback: c.fallback !== false,
+    freeFirst: c.freeFirst !== false,   // ใช้ Gemini (โควตาฟรี) ก่อนทุกฟีเจอร์ · โควตาหมดแล้วใช้ Claude อัตโนมัติ (เจ้าของสั่ง 2026-12-03)
     capUsd: c.capUsd > 0 ? Number(c.capUsd) : 90,
     userDaily: c.userDaily > 0 ? Math.floor(c.userDaily) : 200,
     claudeModel: String(c.claudeModel || DEFAULT_CLAUDE_MODEL),
@@ -609,12 +611,17 @@ function aiRun_(feature, p, prompt, schema, effort, opt) {
   var f = AI_FEATURES.filter(function (x) { return x.key === feature; })[0];
   var deny = aiUseOk_(user, cfg); if (deny) return deny;
   var order = [cfg.routes[feature]];
-  if (cfg.fallback) f.prov.forEach(function (x) { if (order.indexOf(x) < 0 && keys[x]) order.push(x); });
+  if (cfg.freeFirst && keys.gemini && f.prov.indexOf('gemini') > -1) {
+    order = ['gemini'];   // ฟรีก่อน แล้วต่อด้วยเจ้าที่จ่ายเงินเสมอ (ไม่ขึ้นกับช่อง "ใช้อีกเจ้าแทน")
+    f.prov.forEach(function (x) { if (order.indexOf(x) < 0 && keys[x]) order.push(x); });
+    if (order.length > 1 && cache.get(GEM_FREE_OUT)) order.shift();   // โควตาฟรีเพิ่งหมด — ข้ามไปเลย ไม่ต้องรอ Gemini ตอบปฏิเสธซ้ำ
+  } else if (cfg.fallback) f.prov.forEach(function (x) { if (order.indexOf(x) < 0 && keys[x]) order.push(x); });
   var r = null;
   for (var i = 0; i < order.length; i++) {
     if (order[i] === 'claude') r = claudeJson_(opt.claudeContent || prompt, schema, cfg.effort[feature] || effort, cfg);
     else { r = opt.gemini ? opt.gemini() : geminiText_(prompt); r.provider = 'gemini'; }
     aiLog_(user, feature, r);
+    if (order[i] === 'gemini' && r.code === 'AI_FREE_OUT') try { cache.put(GEM_FREE_OUT, '1', 3600); } catch (e) {}   // จำไว้ 1 ชม. แล้วลองฟรีใหม่
     if (r.ok || r.code === 'AI_REFUSED') break;
   }
   if (r && !r.ok) { delete r.usd; delete r.usage; }   // ผู้ใช้ทั่วไปไม่เห็นตัวเลขค่าใช้จ่าย
@@ -666,7 +673,7 @@ function aiTranslate_(p, body) {
 function aiAdminInfo_() {
   var cfg = aiConfig_(), keys = aiKeys_();
   return { ok: true, features: AI_FEATURES, routes: cfg.routes, keys: keys, fallback: cfg.fallback, capUsd: cfg.capUsd, userDaily: cfg.userDaily,
-    claudeModel: cfg.claudeModel, geminiModel: cfg.geminiModel, effort: cfg.effort, efforts: AI_EFFORTS, month: aiMonth_(), spentUsd: Math.round(aiSpend_() * 100) / 100 };
+    claudeModel: cfg.claudeModel, geminiModel: cfg.geminiModel, effort: cfg.effort, freeFirst: cfg.freeFirst, freeOut: !!CacheService.getScriptCache().get(GEM_FREE_OUT), efforts: AI_EFFORTS, month: aiMonth_(), spentUsd: Math.round(aiSpend_() * 100) / 100 };
 }
 function setAiConfig_(body) {
   var b = body || {}, cur = aiConfig_(), routes = {}, effort = {};
@@ -676,7 +683,7 @@ function setAiConfig_(body) {
   if (cm && !/^claude-[a-z0-9-]+$/.test(cm)) return { ok: false, error: 'ชื่อรุ่น Claude ไม่ถูกต้อง' };
   if (gm && !/^[\w.-]+$/.test(gm)) return { ok: false, error: 'ชื่อรุ่น Gemini ไม่ถูกต้อง' };
   var props = PropertiesService.getScriptProperties();
-  props.setProperty('AI_CONFIG', JSON.stringify({ routes: routes, effort: effort, fallback: b.fallback !== false, capUsd: cap > 0 ? cap : cur.capUsd,
+  props.setProperty('AI_CONFIG', JSON.stringify({ routes: routes, effort: effort, fallback: b.fallback !== false, freeFirst: b.freeFirst !== false, capUsd: cap > 0 ? cap : cur.capUsd,
     userDaily: daily > 0 ? Math.floor(daily) : cur.userDaily, claudeModel: cm || cur.claudeModel }));
   if (gm) props.setProperty('GEMINI_MODEL', gm);
   return aiAdminInfo_();
