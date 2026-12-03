@@ -29,9 +29,10 @@
   const ADM_KEY = 'cps-ie-admin';
   function adminCode() { try { return sessionStorage.getItem(ADM_KEY) || ''; } catch { return ''; } }
   function showTeamState(set) { $('#team-state').textContent = set ? 'สถานะ: ตั้งรหัสทีมแล้ว ✓ (ผู้ใช้ต้องใส่รหัสก่อนใช้งาน)' : 'สถานะ: ยังไม่ตั้งรหัสทีม — ใครมีลิงก์ก็ใช้งานได้'; }
+  function showPriv(on) { $$('[data-priv]').forEach(e => { e.hidden = !on; }); }
   function admLogout() {
     try { sessionStorage.removeItem(ADM_KEY); } catch {}
-    $('#priv').hidden = true; $('#adm-out').hidden = true; $('#adm-go').hidden = false; $('#adm-code').hidden = false;
+    showPriv(false); $('#adm-out').hidden = true; $('#adm-go').hidden = false; $('#adm-code').hidden = false;
   }
   async function admLogin(code) {
     if (!getUrl()) { say('#st-adm', 'บันทึก Web App URL ในข้อ 1 ก่อน'); return; }
@@ -40,7 +41,7 @@
     try {
       const r = await call({ action: 'adminauth' });
       if (!r.ok) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', r.error || 'เข้าสู่ระบบไม่สำเร็จ'); return; }
-      $('#priv').hidden = false; $('#adm-out').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true; $('#adm-code').value = '';
+      showPriv(true); $('#adm-out').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true; $('#adm-code').value = '';
       say('#st-adm', 'เข้าสู่ระบบผู้ดูแลแล้ว'); showTeamState(r.teamSet); loadPinStatus(); loadAi(); loadUsage();
     } catch (e) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); }
   }
@@ -128,7 +129,7 @@
       if (!ssoTok()) return;
       const r = await call({ action: 'adminauth' });
       if (!r.ok || !r.sso) return;
-      $('#priv').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true;
+      showPriv(true); $('#adm-go').hidden = true; $('#adm-code').hidden = true;
       say('#st-adm', 'เข้าสู่ระบบผ่าน CPS Digital Platform แล้ว'); loadPinStatus(); loadAi(); loadUsage();
       $('#team-state').textContent = 'สถานะ: ใช้การเข้าสู่ระบบของ CPS Digital Platform — ไม่ใช้รหัสทีม';
     } catch (e) { /* ใช้ฟอร์มรหัสผู้ดูแลตามเดิม */ }
@@ -166,22 +167,25 @@
   const ADM = { setaiconfig: 'ตั้งค่า AI', setpins: 'ตั้ง PIN ผู้อนุมัติ', setteamcode: 'ตั้งรหัสทีม', bulk: 'นำเข้าข้อมูล' };
   const fmtT = t => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
   const topOf = (o, lab) => Object.keys(o || {}).sort((a, b) => o[b] - o[a]).map(k => `${escA(lab[k] || k)} ${o[k]}`).join(' · ');
+  const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const monTh = m => { const [y, mm] = String(m).split('-').map(Number); return y && mm ? `${TH_MON[mm - 1]} ${y + 543}` : m; };
   let usage = null;
   function showUsage(r) {
     usage = r;
-    const sel = $('#us-month'); sel.innerHTML = r.months.map(m => `<option value="${m}"${m === r.month ? ' selected' : ''}>${m}</option>`).join('');
+    const sel = $('#us-month'); sel.innerHTML = r.months.map(m => `<option value="${m}"${m === r.month ? ' selected' : ''}>${escA(monTh(m))}</option>`).join('');
     const T = r.totals, FL = {}; (r.features || []).forEach(f => { FL[f.key] = f.label; }); FL.test = 'ทดสอบการเชื่อมต่อ';
     $('#us-tot').innerHTML = `<span>ผู้ใช้ <b>${T.users}</b> คน</span><span>เปิดหน้า <b>${T.visits}</b></span><span>บันทึก <b>${T.saves}</b></span><span>ลบ <b>${T.deletes}</b></span><span>อนุมัติ <b>${T.approves}</b></span><span>ใช้ AI <b>${T.ai}</b> ครั้ง · <b>$${Number(T.usd).toFixed(2)}</b></span>`;
     $('#us-body').innerHTML = r.people.length ? r.people.map(x => {
       const sv = Object.values(x.saves).reduce((a, b) => a + b, 0);
-      return `<tr><td><b>${escA(x.name)}</b>${x.name !== x.user ? `<small>${escA(x.user)}</small>` : ''}</td>
-        <td class="num">${x.visits}<small>${topOf(x.tabs, TABS)}</small></td>
-        <td class="num">${sv} / ${x.deletes}<small>${topOf(x.saves, KIND)}</small></td>
-        <td class="num">${x.approves}${x.pinfail ? `<small>PIN ผิด ${x.pinfail}</small>` : ''}</td>
-        <td class="num">${x.ai}${x.aiFail ? `<small>ไม่สำเร็จ ${x.aiFail}</small>` : ''}<small>${Object.keys(x.aiFeat).sort((a, b) => x.aiFeat[b].calls - x.aiFeat[a].calls).map(k => `${escA(FL[k] || k)} ${x.aiFeat[k].calls}`).join(' · ')}</small></td>
-        <td class="num">$${x.usd.toFixed(2)}</td><td class="num">${escA(fmtT(x.last))}</td></tr>`; }).join('')
+      const feat = Object.keys(x.aiFeat).sort((a, b) => x.aiFeat[b].calls - x.aiFeat[a].calls).map(k => `${escA(FL[k] || k)} ${x.aiFeat[k].calls}`).join(' · ');
+      const sub = [topOf(x.tabs, TABS) && 'เปิด: ' + topOf(x.tabs, TABS), topOf(x.saves, KIND) && 'บันทึก: ' + topOf(x.saves, KIND),
+        x.pinfail && 'PIN ผิด ' + x.pinfail, feat && 'AI: ' + feat, x.aiFail && 'AI ไม่สำเร็จ ' + x.aiFail].filter(Boolean).join(' · ');
+      return `<tr class="us-main"><td class="us-user"><b>${escA(x.name)}</b>${x.name !== x.user ? `<small>${escA(x.user)}</small>` : ''}</td>
+        <td class="num">${x.visits}</td><td class="num">${sv} / ${x.deletes}</td><td class="num">${x.approves}</td><td class="num">${x.ai}</td>
+        <td class="num">$${x.usd.toFixed(2)}</td><td class="num">${escA(fmtT(x.last))}</td></tr>
+        <tr class="us-sub"><td colspan="7">${sub || '—'}</td></tr>`; }).join('')
       : `<tr><td colspan="7" class="muted">ยังไม่มีการใช้งานในเดือนนี้</td></tr>`;
-    $('#us-recent').innerHTML = r.recent.length ? r.recent.map(e => `<li><b>${escA(e.name)}</b> ${escA(ACT[e.action] || e.action)} ${escA(e.action === 'admin' || e.action === 'import' ? (ADM[e.what] || e.what) : e.action === 'approve' || e.action === 'return' || e.action === 'pinfail' ? (FLOWN[e.what] || e.what) : (KIND[e.what] || e.what))} ${escA(e.target)} <span class="muted">${escA(fmtT(e.at))}${e.area ? ' · ' + escA(e.area) : ''}</span></li>`).join('') : '<li class="muted">ยังไม่มี</li>';
+    $('#us-recent').innerHTML = r.recent.length ? r.recent.map(e => `<li><b>${escA(e.name)}</b> ${e.action === 'admin' || e.action === 'import' ? '' : escA(ACT[e.action] || e.action)} ${escA(e.action === 'admin' || e.action === 'import' ? (ADM[e.what] || ACT[e.action] || e.what) : e.action === 'approve' || e.action === 'return' || e.action === 'pinfail' ? (FLOWN[e.what] || e.what) : (KIND[e.what] || e.what))} ${escA(e.target)} <span class="muted">${escA(fmtT(e.at))}${e.area ? ' · ' + escA(e.area) : ''}</span></li>`).join('') : '<li class="muted">ยังไม่มี</li>';
     $('#us-csv').disabled = !r.people.length;
   }
   async function loadUsage(month) {

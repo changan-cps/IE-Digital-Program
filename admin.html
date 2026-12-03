@@ -13,11 +13,13 @@
 <link rel="stylesheet" href="styles.css?v=202612030900">
 <style>
   .adm{max-width:1680px;margin:0 auto;padding:18px 24px 40px}
+  .adm-cols{display:flex;flex-direction:column}.adm-col{display:contents}
+  .adm-cols>.adm-col>section{order:var(--o)}
   @media(min-width:1100px){
-    .adm,#priv:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
-    .adm>.warn,.adm>#priv,#priv>#ai,#priv>#usage{grid-column:1/-1}
-    .adm>.warn{margin-bottom:16px}
+    .adm-cols{flex-direction:row;gap:16px;align-items:flex-start}
+    .adm-col{display:flex;flex-direction:column;flex:1 1 0;min-width:0}
   }
+  .adm p,.adm li,.adm label,.adm small{text-wrap:pretty}
   .adm .panel{padding:16px 18px;margin-bottom:16px}
   .adm h2{font-size:17px;margin:0 0 10px}
   .adm label{display:block;font-size:14px;margin:8px 0}
@@ -31,7 +33,7 @@
   .ai-table{width:100%;border-collapse:collapse;font-size:14px}.ai-table th,.ai-table td{text-align:left;padding:8px 6px;border-bottom:1px solid #e3ecf4;vertical-align:top}.ai-table select{min-width:140px}.ai-table small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
   .adm label.ai-chk{display:flex;gap:10px;align-items:center;margin-top:12px}.adm label.ai-chk input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px}.ai-grid input{width:100%;margin-top:4px}
   .us-tot{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0;font-size:14px}.us-tot b{font-size:18px}
-  .us-table td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.us-table th.num,.us-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .us-table td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.us-table td.us-user{min-width:9em;white-space:nowrap}.us-table tr.us-main td{border-bottom:0;padding-bottom:2px}.us-table tr.us-sub td{padding-top:0;color:var(--muted);font-size:12px;white-space:normal}.us-table th.num,.us-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .us-recent{margin-top:12px;font-size:14px}.us-recent ol{margin:8px 0 0;padding-left:20px;max-height:320px;overflow:auto}.us-recent li{margin:3px 0}.us-recent .muted{font-size:12px}
   .ai-spend{margin-top:12px;font-size:14px}.ai-spend .bar{height:8px;border-radius:999px;background:#e3ecf4;overflow:hidden;margin-top:6px;max-width:420px}.ai-spend .bar i{display:block;height:100%;background:#15856b}.ai-spend.near .bar i{background:#4f6478}.ai-spend.over .bar i{background:#c0392b}.ai-spend.over b{color:#b3261e}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.filebtn:focus-within{outline:3px solid #008ff0;outline-offset:2px}</style>
@@ -45,76 +47,76 @@
 <div class="adm">
   <p class="warn">หน้านี้สำหรับผู้ดูแลระบบคนเดียว ไม่มีลิงก์จากแอปผู้ใช้ อย่าส่งที่อยู่หน้านี้ให้คนอื่น</p>
 
-  <section class="panel">
-    <h2>1. เชื่อมข้อมูลกลาง (Google Sheet)</h2>
-    <label>Web App URL (จาก Google Apps Script)
-      <input id="url" type="url" placeholder="https://script.google.com/macros/s/..../exec" autocomplete="off">
-    </label>
-    <div class="row">
-      <button id="save" class="primary" type="button">บันทึก</button>
-      <button id="test" class="ghost" type="button">ทดสอบการเชื่อมต่อ</button>
-      <button id="copy" class="ghost" type="button">คัดลอกลิงก์สำหรับทีม</button>
-    </div>
-    <div id="link" class="linkbox" hidden></div>
-    <p id="st-url" class="muted" role="status"></p>
-    <p class="muted">ส่ง “ลิงก์สำหรับทีม” ให้ผู้ใช้เปิดครั้งแรกครั้งเดียว เครื่องนั้นจะเชื่อมข้อมูลกลางเอง และซิงค์อัตโนมัติทุก 30 วินาที</p>
-  </section>
-
-  <section class="panel">
-    <h2>2. เข้าสู่ระบบผู้ดูแล</h2>
-    <form id="adm-form" class="row" style="margin-top:0">
-      <input id="adm-code" type="password" autocomplete="current-password" placeholder="รหัสผู้ดูแล (ADMIN_CODE)" style="flex:1;min-width:200px">
-      <button id="adm-go" class="primary" type="submit">เข้าสู่ระบบ</button>
-      <button id="adm-out" class="ghost" type="button" hidden>ออกจากระบบ</button>
-    </form>
-    <p id="st-adm" class="muted" role="status"></p>
-    <p class="muted">รหัสผู้ดูแลตั้งได้ที่ Apps Script → ⚙ Project Settings → Script properties → ชื่อ <b>ADMIN_CODE</b> (ตั้งครั้งเดียว ไม่ต้อง Deploy ใหม่) · หน้านี้จะออกจากระบบเองเมื่อปิดแท็บ</p>
-  </section>
-
-  <div id="priv" hidden>
-  <section class="panel">
-    <h2>3. รหัสเข้าใช้งานของทีม</h2>
-    <p id="team-state" class="muted"></p>
-    <form id="team-form" class="row">
-      <input id="team-code" type="password" autocomplete="new-password" placeholder="รหัสทีมใหม่ (อย่างน้อย 6 ตัว)" style="flex:1;min-width:200px">
-      <button class="primary" type="submit">บันทึกรหัสทีม</button>
-      <button id="team-clear" class="ghost" type="button">ยกเลิกรหัส (เปิดให้ทุกคน)</button>
-    </form>
-    <p id="st-team" class="muted" role="status"></p>
-    <p class="muted">ผู้ใช้ทุกคนต้องใส่รหัสนี้ครั้งแรกในแต่ละเครื่อง · เปลี่ยนรหัส = ทุกเครื่องต้องใส่รหัสใหม่ · ส่งรหัสให้ทีมทางช่องทางภายใน แยกจากลิงก์สำหรับทีม</p>
-  </section>
-
-  <section class="panel">
-    <h2>4. ข้อมูลใน Sheet</h2>
-    <div class="row"><button id="count" class="ghost" type="button">นับข้อมูลใน Sheet</button></div>
-    <div id="counts" class="counts"></div>
-  </section>
-
-  <section class="panel">
-    <h2>5. PIN ผู้อนุมัติ (ต่อฝ่าย)</h2>
-    <div class="pin-grid">
-      <label>Flow 1 ผู้ตรวจสอบ<input type="password" data-pin="reviewer" autocomplete="off"></label>
-      <label>Flow 2 ฝ่ายความปลอดภัย<input type="password" data-pin="safety" autocomplete="off"></label>
-      <label>Flow 3 ฝ่ายคุณภาพ<input type="password" data-pin="quality" autocomplete="off"></label>
-      <label>Flow 4 ฝ่ายกระบวนการ<input type="password" data-pin="process" autocomplete="off"></label>
-      <label>Flow 5 ผู้จัดการฝ่าย<input type="password" data-pin="manager" autocomplete="off"></label>
-    </div>
-    <div class="row"><button id="pin-save" class="primary" type="button">บันทึก PIN</button><button id="pin-check" class="ghost" type="button">ดูสถานะ PIN</button></div>
-    <p id="st-pin" class="muted" role="status"></p>
-    <p class="muted">PIN เก็บที่ server (Script Properties ของ Apps Script) ไม่อยู่ใน Sheet และไม่ถูกส่งกลับมาแสดง · ใช้อนุมัติได้ทุกเครื่อง · ช่องที่เว้นว่าง = ไม่เปลี่ยน · ใส่ PIN ผิด 5 ครั้ง ฝ่ายนั้นล็อก 10 นาที</p>
-  </section>
-
-  <section class="panel">
-    <h2>6. ข้อมูลสำรอง</h2>
-    <div class="row">
-      <button id="exp-sheet" class="ghost" type="button">ส่งออกจาก Sheet (JSON)</button>
-      <button id="exp-local" class="ghost" type="button">ส่งออกจากเครื่องนี้ (JSON)</button>
-      <label class="filebtn" style="margin:0">นำเข้า JSON ขึ้น Sheet<input id="imp" class="vh" type="file" accept=".json"></label>
-    </div>
-    <p id="st-bak" class="muted" role="status"></p>
-    <p class="muted">นำเข้า = เพิ่ม/อัปเดตรายการตาม id ขึ้น Sheet (ไม่ลบของเดิม) ทุกเครื่องจะได้รับในการซิงค์รอบถัดไป</p>
-  </section>
-
+  <div class="adm-cols">
+  <div class="adm-col">
+    <section class="panel" style="--o:1">
+      <h2>1. เชื่อมข้อมูลกลาง (Google Sheet)</h2>
+      <label>Web App URL (จาก Google Apps Script)
+        <input id="url" type="url" placeholder="https://script.google.com/macros/s/..../exec" autocomplete="off">
+      </label>
+      <div class="row">
+        <button id="save" class="primary" type="button">บันทึก</button>
+        <button id="test" class="ghost" type="button">ทดสอบการเชื่อมต่อ</button>
+        <button id="copy" class="ghost" type="button">คัดลอกลิงก์สำหรับทีม</button>
+      </div>
+      <div id="link" class="linkbox" hidden></div>
+      <p id="st-url" class="muted" role="status"></p>
+      <p class="muted">ส่ง “ลิงก์สำหรับทีม” ให้ผู้ใช้เปิดครั้งแรกครั้งเดียว เครื่องนั้นจะเชื่อมข้อมูลกลางเอง และซิงค์อัตโนมัติทุก 30 วินาที</p>
+    </section>
+    <section class="panel" style="--o:5" data-priv hidden>
+      <h2>5. PIN ผู้อนุมัติ (ต่อฝ่าย)</h2>
+      <div class="pin-grid">
+        <label>Flow 1 ผู้ตรวจสอบ<input type="password" data-pin="reviewer" autocomplete="off"></label>
+        <label>Flow 2 ฝ่ายความปลอดภัย<input type="password" data-pin="safety" autocomplete="off"></label>
+        <label>Flow 3 ฝ่ายคุณภาพ<input type="password" data-pin="quality" autocomplete="off"></label>
+        <label>Flow 4 ฝ่ายกระบวนการ<input type="password" data-pin="process" autocomplete="off"></label>
+        <label>Flow 5 ผู้จัดการฝ่าย<input type="password" data-pin="manager" autocomplete="off"></label>
+      </div>
+      <div class="row"><button id="pin-save" class="primary" type="button">บันทึก PIN</button><button id="pin-check" class="ghost" type="button">ดูสถานะ PIN</button></div>
+      <p id="st-pin" class="muted" role="status"></p>
+      <p class="muted">PIN เก็บที่ server (Script Properties ของ Apps Script) ไม่อยู่ใน Sheet และไม่ถูกส่งกลับมาแสดง · ใช้อนุมัติได้ทุกเครื่อง · ช่องที่เว้นว่าง = ไม่เปลี่ยน · ใส่ PIN ผิด 5 ครั้ง ฝ่ายนั้นล็อก 10 นาที</p>
+    </section>
+  </div>
+  <div class="adm-col">
+    <section class="panel" style="--o:2">
+      <h2>2. เข้าสู่ระบบผู้ดูแล</h2>
+      <form id="adm-form" class="row" style="margin-top:0">
+        <input id="adm-code" type="password" autocomplete="current-password" placeholder="รหัสผู้ดูแล (ADMIN_CODE)" style="flex:1;min-width:200px">
+        <button id="adm-go" class="primary" type="submit">เข้าสู่ระบบ</button>
+        <button id="adm-out" class="ghost" type="button" hidden>ออกจากระบบ</button>
+      </form>
+      <p id="st-adm" class="muted" role="status"></p>
+      <p class="muted">รหัสผู้ดูแลตั้งได้ที่ Apps Script → ⚙ Project Settings → Script properties → ชื่อ <b>ADMIN_CODE</b> (ตั้งครั้งเดียว ไม่ต้อง Deploy ใหม่) · หน้านี้จะออกจากระบบเองเมื่อปิดแท็บ</p>
+    </section>
+    <section class="panel" style="--o:3" data-priv hidden>
+      <h2>3. รหัสเข้าใช้งานของทีม</h2>
+      <p id="team-state" class="muted"></p>
+      <form id="team-form" class="row">
+        <input id="team-code" type="password" autocomplete="new-password" placeholder="รหัสทีมใหม่ (อย่างน้อย 6 ตัว)" style="flex:1;min-width:200px">
+        <button class="primary" type="submit">บันทึกรหัสทีม</button>
+        <button id="team-clear" class="ghost" type="button">ยกเลิกรหัส (เปิดให้ทุกคน)</button>
+      </form>
+      <p id="st-team" class="muted" role="status"></p>
+      <p class="muted">ผู้ใช้ทุกคนต้องใส่รหัสนี้ครั้งแรกในแต่ละเครื่อง · เปลี่ยนรหัส = ทุกเครื่องต้องใส่รหัสใหม่ · ส่งรหัสให้ทีมทางช่องทางภายใน แยกจากลิงก์สำหรับทีม</p>
+    </section>
+    <section class="panel" style="--o:4" data-priv hidden>
+      <h2>4. ข้อมูลใน Sheet</h2>
+      <div class="row"><button id="count" class="ghost" type="button">นับข้อมูลใน Sheet</button></div>
+      <div id="counts" class="counts"></div>
+    </section>
+    <section class="panel" style="--o:6" data-priv hidden>
+      <h2>6. ข้อมูลสำรอง</h2>
+      <div class="row">
+        <button id="exp-sheet" class="ghost" type="button">ส่งออกจาก Sheet (JSON)</button>
+        <button id="exp-local" class="ghost" type="button">ส่งออกจากเครื่องนี้ (JSON)</button>
+        <label class="filebtn" style="margin:0">นำเข้า JSON ขึ้น Sheet<input id="imp" class="vh" type="file" accept=".json"></label>
+      </div>
+      <p id="st-bak" class="muted" role="status"></p>
+      <p class="muted">นำเข้า = เพิ่ม/อัปเดตรายการตาม id ขึ้น Sheet (ไม่ลบของเดิม) ทุกเครื่องจะได้รับในการซิงค์รอบถัดไป</p>
+    </section>
+  </div>
+  </div>
+  <div data-priv hidden>
   <section class="panel" id="ai">
     <h2>7. AI</h2>
     <div id="ai-keys" class="ai-keys"></div>
@@ -133,7 +135,6 @@
     <p id="st-ai" class="muted" role="status"></p>
     <p class="muted">Key ไม่ใส่ในหน้านี้: ใส่เองที่ Apps Script → Project Settings → Script properties (<code>ANTHROPIC_KEY</code> ของ Claude, <code>GEMINI_KEY</code> ของ Gemini) · ยอดใช้และเพดานงบเห็นเฉพาะในหน้านี้ · ผล AI ในแอปเป็นข้อเสนอให้ผู้ใช้กดรับเองเสมอ · การใช้งานทุกครั้งบันทึกใน sheet <code>ai_log</code> (ไม่เก็บเนื้อหา) · คำแปลเก็บใน sheet <code>ai_tr</code></p>
   </section>
-
   <section class="panel" id="usage">
     <h2>8. การใช้งาน — ใครใช้อะไร เท่าไหร่</h2>
     <div class="row"><label>เดือน <select id="us-month"></select></label><button id="us-reload" class="ghost" type="button">โหลดใหม่</button><button id="us-csv" class="ghost" type="button" disabled>⬇ CSV</button></div>
@@ -147,6 +148,6 @@
 </div>
 
 <div id="toast" role="status"></div>
-<script src="admin.js?v=202612031000"></script>
+<script src="admin.js?v=202612031100"></script>
 </body>
 </html>
