@@ -741,8 +741,18 @@
     const tbh = $('.topbar') ? $('.topbar').offsetHeight : 0; if (tbh) document.documentElement.style.setProperty('--topbar-h', tbh + 'px');
     $$('#tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     $$('.tab-page').forEach(p => p.hidden = p.id !== 'tab-' + tab);
+    reportVisit(tab);
     if (tab === 'stations' && prevTab !== 'stations') { window.CPSStations?.render($('#tab-stations')); route(); return; }
     render(); route();
+  }
+  // บันทึกการใช้งานสำหรับผู้ดูแล: หน้าไหน · ใคร (จาก SSO ฝั่ง server) — ไม่เกิน 1 ครั้งต่อหน้าต่อ 30 นาที ไม่ส่งข้อมูลงาน
+  function reportVisit(tab) {
+    if (!sheetUrl) return;
+    let m = {}; try { m = JSON.parse(sessionStorage.getItem('cps-ie-visit') || '{}') || {}; } catch (e) {}
+    const now = Date.now(); if (m[tab] && now - m[tab] < 30 * 60 * 1000) return;
+    m[tab] = now; try { sessionStorage.setItem('cps-ie-visit', JSON.stringify(m)); } catch (e) {}
+    const sc = (typeof scope !== 'undefined' && scope) || {};
+    sheetFetch({ action: 'visit', tab, area: [sc.workshop, sc.group, sc.team].filter(Boolean).join('/') }).catch(() => {});
   }
   function render() {
     if ($('#app').hidden) return;

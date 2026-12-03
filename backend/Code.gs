@@ -34,12 +34,14 @@ function handle(e, p, body) {
     if (action === 'auth') return json(authInfo_(p));
     var deny = auth_(p, action); if (deny) return json(deny);
     if (action === 'adminauth') return json(adminInfo_());
-    if (action === 'setteamcode') return json(setTeamCode_(body));
+    if (action === 'setteamcode') { actLog_(p, 'admin', 'setteamcode', '', ''); return json(setTeamCode_(body)); }
 
+    if (action === 'visit')  return json(visit_(p));
+    if (action === 'usage')  return json(usage_(p));
     if (action === 'list')   return json({ ok: true, rows: listRows(p.sheet) });
-    if (action === 'upsert') return json({ ok: true, row: upsertRow(p.sheet, body) });
-    if (action === 'delete') return json({ ok: true, deleted: deleteRow(p.sheet, body.id) });
-    if (action === 'bulk')   return json({ ok: true, bulk: bulkWrite(body) });
+    if (action === 'upsert') { var row = upsertRow(p.sheet, body); actLog_(p, 'save', p.sheet, recLabel_(body), recArea_(body)); return json({ ok: true, row: row }); }
+    if (action === 'delete') { var del = deleteRow(p.sheet, body.id); if (del) actLog_(p, 'delete', p.sheet, DELETED_LABEL || body.id, DELETED_AREA); return json({ ok: true, deleted: del }); }
+    if (action === 'bulk')   { var nb = bulkWrite(body); actLog_(p, 'import', 'bulk', nb + ' รายการ', ''); return json({ ok: true, bulk: nb }); }
     if (action === 'ai')     return json(analyzeFrames(body, p));
     if (action === 'models') return json(modelsInfo());
     if (action === 'aisuggest') return json(suggestDraft(body, p));
@@ -48,13 +50,13 @@ function handle(e, p, body) {
     if (action === 'aisummary') return json(aiSummary_(p, body));
     if (action === 'aioischeck') return json(aiOisCheck_(p, body));
     if (action === 'aiconfig') return json(aiAdminInfo_());
-    if (action === 'setaiconfig') return json(setAiConfig_(body));
+    if (action === 'setaiconfig') { actLog_(p, 'admin', 'setaiconfig', '', ''); return json(setAiConfig_(body)); }
     if (action === 'aitest') return json(aiTest_(body));
     if (action === 'transcribe') return json(transcribeAudio(body));
     if (action === 'aidetail') return json(detailDraft(body, p));
-    if (action === 'setpins') return json(setPins(body));
+    if (action === 'setpins') { actLog_(p, 'admin', 'setpins', '', ''); return json(setPins(body)); }
     if (action === 'pinstatus') return json(pinStatus());
-    if (action === 'approve') return json(checkPin(body));
+    if (action === 'approve') { var pr = checkPin(body); if (pr && pr.set) actLog_(p, !pr.valid ? 'pinfail' : body && body.kind === 'return' ? 'return' : 'approve', String(body && body.flow || ''), String(body && body.station || ''), ''); return json(pr); }
 
     return json({ ok: false, error: 'unknown action: ' + action });
   } catch (err) {
@@ -130,11 +132,17 @@ function deleteRow(name, id) {
   var idCol = header.indexOf('id');
   if (idCol < 0) return false;
   var data = sh.getDataRange().getValues();
+  DELETED_LABEL = ''; DELETED_AREA = '';
   for (var r = data.length - 1; r >= 1; r--) {
-    if (data[r][idCol] === id) { sh.deleteRow(r + 1); return true; }
+    if (data[r][idCol] === id) {
+      var jc = header.indexOf('json'), rec = {}; try { rec = JSON.parse(data[r][jc] || '{}') || {}; } catch (e) {}
+      DELETED_LABEL = recLabel_(rec) || id; DELETED_AREA = recArea_(rec);
+      sh.deleteRow(r + 1); return true;
+    }
   }
   return false;
 }
+var DELETED_LABEL = '', DELETED_AREA = '';
 
 function bulkWrite(body) {
   var n = 0;
@@ -419,7 +427,82 @@ function geminiFail_(code, text, tried) {
  *   ADMIN_CODE = รหัสผู้ดูแล (เจ้าของตั้งเองใน Project Settings → Script properties)
  *   ส่งมากับ URL: key=<รหัสทีม> หรือ admin=<รหัสผู้ดูแล>
  * ---------------------------------------------------------------------- */
-var ADMIN_ACTIONS = ['adminauth', 'setteamcode', 'setpins', 'bulk', 'aiconfig', 'setaiconfig', 'aitest'];
+
+/* ----------------------------------------------------------------------
+ * บันทึกการใช้งาน (เจ้าของสั่ง 2026-12-03): ใคร · ทำอะไร · เมื่อไหร่ — ไม่เก็บเนื้อหาข้อมูลงาน
+ * sheet activity_log: at · user (รหัส SSO) · name · action (visit/save/delete/approve/pinfail/import/admin) · what · target · area · note
+ * หน้า admin ข้อ 8 อ่านผ่าน action=usage (admin เท่านั้น) รวมกับ ai_log
+ * ---------------------------------------------------------------------- */
+var ACT_HEAD = ['at', 'user', 'name', 'action', 'what', 'target', 'area', 'note'], ACT_MAX = 50000;
+var VISIT_TABS = ['dashboard', 'timestudy', 'stations', 'analysis', 'admin'];
+function actWho_(p) {
+  var u = ssoUser_(p);
+  if (u) return { id: String(u.u || u.n || 'sso'), name: String(u.n || u.u || 'sso') };
+  return p && p.admin ? { id: 'admin', name: 'ผู้ดูแล (รหัส)' } : { id: 'team', name: 'รหัสทีม (ไม่ระบุชื่อ)' };
+}
+function actSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('activity_log');
+  if (!sh) { sh = ss.insertSheet('activity_log'); sh.appendRow(ACT_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function actLog_(p, action, what, target, area, note) {
+  try {
+    var w = actWho_(p), sh = actSheet_();
+    sh.appendRow([new Date(), w.id, w.name, action, what || '', String(target || '').slice(0, 80), area || '', String(note || '').slice(0, 120)]);
+    var n = sh.getLastRow() - 1; if (n > ACT_MAX + 2000) sh.deleteRows(2, n - ACT_MAX);   // เก็บล่าสุด ~50,000 แถว
+  } catch (e) { /* บันทึกไม่ได้ไม่ควรทำให้งานหลักล้ม */ }
+}
+function recLabel_(r) { r = r || {}; return String(r.station || r.name || r.team || r.id || '').slice(0, 80); }
+function recArea_(r) { r = r || {}; return [r.workshop, r.group, r.team].filter(function (x) { return x; }).join('/'); }
+// เปิดหน้าในแอป: แอปส่งมาไม่เกิน 1 ครั้ง / หน้า / 30 นาที
+function visit_(p) {
+  var tab = String((p && p.tab) || ''); if (VISIT_TABS.indexOf(tab) < 0) return { ok: false, error: 'bad tab' };
+  actLog_(p, 'visit', tab, '', String((p && p.area) || '').slice(0, 60));
+  return { ok: true };
+}
+// สรุปรายเดือนสำหรับหน้า admin: ต่อคน (เข้าหน้าไหนกี่ครั้ง บันทึก/ลบ/อนุมัติ ใช้ AI กี่ครั้ง ค่าใช้จ่าย) + เหตุการณ์ล่าสุด
+function usage_(p) {
+  var tz = 'Asia/Bangkok', now = Utilities.formatDate(new Date(), tz, 'yyyy-MM');
+  var month = /^\d{4}-\d{2}$/.test(String((p && p.month) || '')) ? p.month : now;
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), months = {}, people = {}, names = {}, recent = [];
+  months[now] = 1;
+  function P(id) { return people[id] || (people[id] = { user: id, name: names[id] || id, visits: 0, tabs: {}, saves: {}, deletes: 0, approves: 0, pinfail: 0, admin: 0, ai: 0, aiFail: 0, usd: 0, aiFeat: {}, last: 0 }); }
+  var act = ss.getSheetByName('activity_log'), av = act && act.getLastRow() > 1 ? act.getRange(2, 1, act.getLastRow() - 1, ACT_HEAD.length).getValues() : [];
+  av.forEach(function (r) { if (r[1] && r[2]) names[r[1]] = r[2]; });
+  av.forEach(function (r) {
+    if (!(r[0] instanceof Date)) return;
+    var m = Utilities.formatDate(r[0], tz, 'yyyy-MM'); months[m] = 1; if (m !== month) return;
+    var x = P(r[1]), t = r[0].getTime(), a = r[3], w = String(r[4] || '');
+    if (t > x.last) x.last = t;
+    if (a === 'visit') { x.visits++; x.tabs[w] = (x.tabs[w] || 0) + 1; }
+    else if (a === 'save') x.saves[w] = (x.saves[w] || 0) + 1;
+    else if (a === 'delete') x.deletes++;
+    else if (a === 'approve' || a === 'return') x.approves++;
+    else if (a === 'pinfail') x.pinfail++;
+    else if (a === 'admin' || a === 'import') x.admin++;
+    if (a !== 'visit') recent.push({ at: t, user: r[1], name: names[r[1]] || r[2], action: a, what: w, target: String(r[5] || ''), area: String(r[6] || '') });
+  });
+  var ai = ss.getSheetByName('ai_log'), iv = ai && ai.getLastRow() > 1 ? ai.getRange(2, 1, ai.getLastRow() - 1, 10).getValues() : [];
+  iv.forEach(function (r) {
+    if (!(r[0] instanceof Date)) return;
+    var m = Utilities.formatDate(r[0], tz, 'yyyy-MM'); months[m] = 1; if (m !== month) return;
+    var x = P(String(r[1] || '')), t = r[0].getTime(), f = String(r[2] || ''), usd = Number(r[7]) || 0;
+    if (t > x.last) x.last = t;
+    x.ai++; if (r[8] !== 'Y') x.aiFail++; x.usd += usd;
+    var ff = x.aiFeat[f] || (x.aiFeat[f] = { calls: 0, usd: 0 }); ff.calls++; ff.usd += usd;
+  });
+  var list = Object.keys(people).map(function (k) { var x = people[k]; x.name = names[k] || x.name; x.usd = Math.round(x.usd * 10000) / 10000; return x; })
+    .sort(function (a, b) { return b.last - a.last; });
+  recent.sort(function (a, b) { return b.at - a.at; });
+  var tot = { users: list.length, visits: 0, saves: 0, deletes: 0, approves: 0, ai: 0, usd: 0 };
+  list.forEach(function (x) { tot.visits += x.visits; tot.deletes += x.deletes; tot.approves += x.approves; tot.ai += x.ai; tot.usd += x.usd;
+    Object.keys(x.saves).forEach(function (k) { tot.saves += x.saves[k]; }); });
+  tot.usd = Math.round(tot.usd * 100) / 100;
+  return { ok: true, month: month, months: Object.keys(months).sort().reverse(), people: list, recent: recent.slice(0, 60), totals: tot,
+    features: AI_FEATURES.map(function (f) { return { key: f.key, label: f.label }; }) };
+}
+
+var ADMIN_ACTIONS = ['adminauth', 'setteamcode', 'setpins', 'bulk', 'aiconfig', 'setaiconfig', 'aitest', 'usage'];
 
 /* CPS SSO — sign-in from the CPS Digital Platform portal (https://changan-cps.github.io/cps-portal/)
  *   Script property SSO_SECRET = the secret printed by showSecret() in the CPS SSO script.

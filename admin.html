@@ -10,7 +10,7 @@
 <title>CPS IE Studio · ผู้ดูแลระบบ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=202612030800">
+<link rel="stylesheet" href="styles.css?v=202612030900">
 <style>
   .adm{max-width:860px;margin:0 auto;padding:18px 16px 40px}
   .adm .panel{padding:16px 18px;margin-bottom:16px}
@@ -25,6 +25,9 @@
 .ai-keys{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.ai-keys span{font-size:13px;padding:3px 10px;border-radius:999px;background:#eef2f6;color:#566a7d}.ai-keys span.on{background:#e4f6ef;color:#12735a}
   .ai-table{width:100%;border-collapse:collapse;font-size:14px}.ai-table th,.ai-table td{text-align:left;padding:8px 6px;border-bottom:1px solid #e3ecf4;vertical-align:top}.ai-table select{min-width:140px}.ai-table small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
   .adm label.ai-chk{display:flex;gap:10px;align-items:center;margin-top:12px}.adm label.ai-chk input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px}.ai-grid input{width:100%;margin-top:4px}
+  .us-tot{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0;font-size:14px}.us-tot b{font-size:18px}
+  .us-table td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.us-table th.num,.us-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .us-recent{margin-top:12px;font-size:14px}.us-recent ol{margin:8px 0 0;padding-left:20px;max-height:320px;overflow:auto}.us-recent li{margin:3px 0}.us-recent .muted{font-size:12px}
   .ai-spend{margin-top:12px;font-size:14px}.ai-spend .bar{height:8px;border-radius:999px;background:#e3ecf4;overflow:hidden;margin-top:6px;max-width:420px}.ai-spend .bar i{display:block;height:100%;background:#15856b}.ai-spend.near .bar i{background:#4f6478}.ai-spend.over .bar i{background:#c0392b}.ai-spend.over b{color:#b3261e}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.filebtn:focus-within{outline:3px solid #008ff0;outline-offset:2px}</style>
 </head>
@@ -125,10 +128,20 @@
     <p id="st-ai" class="muted" role="status"></p>
     <p class="muted">Key ไม่ใส่ในหน้านี้: ใส่เองที่ Apps Script → Project Settings → Script properties (<code>ANTHROPIC_KEY</code> ของ Claude, <code>GEMINI_KEY</code> ของ Gemini) · ยอดใช้และเพดานงบเห็นเฉพาะในหน้านี้ · ผล AI ในแอปเป็นข้อเสนอให้ผู้ใช้กดรับเองเสมอ · การใช้งานทุกครั้งบันทึกใน sheet <code>ai_log</code> (ไม่เก็บเนื้อหา) · คำแปลเก็บใน sheet <code>ai_tr</code></p>
   </section>
+
+  <section class="panel" id="usage">
+    <h2>8. การใช้งาน — ใครใช้อะไร เท่าไหร่</h2>
+    <div class="row"><label>เดือน <select id="us-month"></select></label><button id="us-reload" class="ghost" type="button">โหลดใหม่</button><button id="us-csv" class="ghost" type="button" disabled>⬇ CSV</button></div>
+    <div id="us-tot" class="us-tot"></div>
+    <div class="table-scroll"><table class="ai-table us-table"><thead><tr><th>ผู้ใช้</th><th class="num">เปิดหน้า</th><th class="num">บันทึก / ลบ</th><th class="num">อนุมัติ</th><th class="num">AI (ครั้ง)</th><th class="num">ค่า AI</th><th class="num">ใช้ล่าสุด</th></tr></thead><tbody id="us-body"></tbody></table></div>
+    <details class="us-recent"><summary>กิจกรรมล่าสุด (บันทึก ลบ อนุมัติ ตั้งค่า)</summary><ol id="us-recent"></ol></details>
+    <p id="st-us" class="muted" role="status"></p>
+    <p class="muted">บันทึกเฉพาะ ใคร · ทำอะไร · เมื่อไหร่ (ไม่เก็บเนื้อหางาน) · ชื่อผู้ใช้มาจากการเข้าสู่ระบบ CPS Digital Platform · การเปิดหน้านับไม่เกิน 1 ครั้งต่อหน้าต่อ 30 นาที · ข้อมูลอยู่ใน sheet <code>activity_log</code> และ <code>ai_log</code> · เริ่มบันทึกการเปิดหน้าและการบันทึกตั้งแต่ 3 ธ.ค. 2569</p>
+  </section>
   </div>
 </div>
 
 <div id="toast" role="status"></div>
-<script src="admin.js?v=202612030800"></script>
+<script src="admin.js?v=202612030900"></script>
 </body>
 </html>

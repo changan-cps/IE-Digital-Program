@@ -470,7 +470,7 @@
       const dup = FLOWS.find(x => x.key !== flowKey && av0.valid[x.key] && w0.approval.flows[x.key].by === a.by);
       if (dup) { err = `${a.by} อนุมัติ ${dup.name} ไปแล้ว — คนเดียวกันอนุมัติได้ฝ่ายเดียว`; continue; }
       let r;
-      try { r = await S.call({ action: 'approve' }, { flow: flowKey, pin: String(a.pin || '') }); } catch (e) { err = 'ตรวจ PIN ไม่สำเร็จ: ' + e.message; continue; }
+      try { r = await S.call({ action: 'approve' }, { flow: flowKey, pin: String(a.pin || ''), station: (rec() || {}).station || '', kind: 'approve' }); } catch (e) { err = 'ตรวจ PIN ไม่สำเร็จ: ' + e.message; continue; }
       if (!r || !r.ok) { err = 'ตรวจ PIN ไม่สำเร็จ'; continue; }
       if (!r.set) { err = 'ยังไม่ได้ตั้ง PIN ของฝ่ายนี้ — ให้ผู้ดูแลระบบตั้งที่หน้าหลังบ้าน'; continue; }
       if (r.locked) { U().toast('ใส่ PIN ผิดหลายครั้ง — ล็อกฝ่ายนี้ 10 นาที'); return; }
@@ -496,7 +496,7 @@
       if (!a) return; prev = a;
       const by = sn || String(a.by || '').trim(), reason = String(a.reason || '').trim();
       if (!by || !reason) { err = 'ใส่ชื่อและเหตุผลก่อนส่งกลับ'; continue; }
-      let r; try { r = await S.call({ action: 'approve' }, { flow: a.flow, pin: String(a.pin || '') }); } catch (e) { err = 'ตรวจ PIN ไม่สำเร็จ: ' + e.message; continue; }
+      let r; try { r = await S.call({ action: 'approve' }, { flow: a.flow, pin: String(a.pin || ''), station: (rec() || {}).station || '', kind: 'return' }); } catch (e) { err = 'ตรวจ PIN ไม่สำเร็จ: ' + e.message; continue; }
       if (!r || !r.ok) { err = 'ตรวจ PIN ไม่สำเร็จ'; continue; }
       if (!r.set) { err = 'ยังไม่ได้ตั้ง PIN ของฝ่ายนี้ — ให้ผู้ดูแลระบบตั้งที่หน้าหลังบ้าน'; continue; }
       if (r.locked) { U().toast('ใส่ PIN ผิดหลายครั้ง — ล็อกฝ่ายนี้ 10 นาที'); return; }

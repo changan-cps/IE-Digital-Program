@@ -41,7 +41,7 @@
       const r = await call({ action: 'adminauth' });
       if (!r.ok) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', r.error || 'เข้าสู่ระบบไม่สำเร็จ'); return; }
       $('#priv').hidden = false; $('#adm-out').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true; $('#adm-code').value = '';
-      say('#st-adm', 'เข้าสู่ระบบผู้ดูแลแล้ว'); showTeamState(r.teamSet); loadPinStatus(); loadAi();
+      say('#st-adm', 'เข้าสู่ระบบผู้ดูแลแล้ว'); showTeamState(r.teamSet); loadPinStatus(); loadAi(); loadUsage();
     } catch (e) { try { sessionStorage.removeItem(ADM_KEY); } catch {} say('#st-adm', 'เข้าสู่ระบบไม่สำเร็จ: ' + e.message); }
   }
   $('#adm-form').onsubmit = e => { e.preventDefault(); const c = $('#adm-code').value.trim(); if (c) admLogin(c); };
@@ -129,7 +129,7 @@
       const r = await call({ action: 'adminauth' });
       if (!r.ok || !r.sso) return;
       $('#priv').hidden = false; $('#adm-go').hidden = true; $('#adm-code').hidden = true;
-      say('#st-adm', 'เข้าสู่ระบบผ่าน CPS Digital Platform แล้ว'); loadPinStatus(); loadAi();
+      say('#st-adm', 'เข้าสู่ระบบผ่าน CPS Digital Platform แล้ว'); loadPinStatus(); loadAi(); loadUsage();
       $('#team-state').textContent = 'สถานะ: ใช้การเข้าสู่ระบบของ CPS Digital Platform — ไม่ใช้รหัสทีม';
     } catch (e) { /* ใช้ฟอร์มรหัสผู้ดูแลตามเดิม */ }
   }
@@ -157,6 +157,49 @@
     catch (e) { say('#st-ai', 'โหลดการตั้งค่า AI ไม่สำเร็จ: ' + e.message + ' (ถ้าเพิ่งอัปเดตแอป ต้อง Deploy Apps Script เวอร์ชันใหม่ก่อน)'); }
   }
   $('#ai-reload').onclick = loadAi;
+
+  // 8) การใช้งาน: ใคร ใช้หน้าไหน บันทึก/ลบ/อนุมัติ ใช้ AI กี่ครั้ง ค่าใช้จ่าย (เห็นเฉพาะผู้ดูแล)
+  const TABS = { dashboard: 'แดชบอร์ด', timestudy: 'Time Study', stations: 'สมดุลสถานี', analysis: 'วิเคราะห์งาน', admin: 'หน้าผู้ดูแล' };
+  const KIND = { studies: 'Time Study', jobs: 'วิเคราะห์งาน', stations: 'สถานี', areas: 'พื้นที่', bulk: 'นำเข้า' };
+  const ACT = { save: 'บันทึก', delete: 'ลบ', approve: 'อนุมัติ', return: 'ส่งกลับแก้ไข', pinfail: 'PIN ผิด', import: 'นำเข้าข้อมูล', admin: 'ตั้งค่า' };
+  const FLOWN = { reviewer: 'Flow 1 ผู้ตรวจสอบ', safety: 'Flow 2 ฝ่ายความปลอดภัย', quality: 'Flow 3 ฝ่ายคุณภาพ', process: 'Flow 4 ฝ่ายกระบวนการ', manager: 'Flow 5 ผู้จัดการฝ่าย' };
+  const ADM = { setaiconfig: 'ตั้งค่า AI', setpins: 'ตั้ง PIN ผู้อนุมัติ', setteamcode: 'ตั้งรหัสทีม', bulk: 'นำเข้าข้อมูล' };
+  const fmtT = t => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  const topOf = (o, lab) => Object.keys(o || {}).sort((a, b) => o[b] - o[a]).map(k => `${escA(lab[k] || k)} ${o[k]}`).join(' · ');
+  let usage = null;
+  function showUsage(r) {
+    usage = r;
+    const sel = $('#us-month'); sel.innerHTML = r.months.map(m => `<option value="${m}"${m === r.month ? ' selected' : ''}>${m}</option>`).join('');
+    const T = r.totals, FL = {}; (r.features || []).forEach(f => { FL[f.key] = f.label; }); FL.test = 'ทดสอบการเชื่อมต่อ';
+    $('#us-tot').innerHTML = `<span>ผู้ใช้ <b>${T.users}</b> คน</span><span>เปิดหน้า <b>${T.visits}</b></span><span>บันทึก <b>${T.saves}</b></span><span>ลบ <b>${T.deletes}</b></span><span>อนุมัติ <b>${T.approves}</b></span><span>ใช้ AI <b>${T.ai}</b> ครั้ง · <b>$${Number(T.usd).toFixed(2)}</b></span>`;
+    $('#us-body').innerHTML = r.people.length ? r.people.map(x => {
+      const sv = Object.values(x.saves).reduce((a, b) => a + b, 0);
+      return `<tr><td><b>${escA(x.name)}</b>${x.name !== x.user ? `<small>${escA(x.user)}</small>` : ''}</td>
+        <td class="num">${x.visits}<small>${topOf(x.tabs, TABS)}</small></td>
+        <td class="num">${sv} / ${x.deletes}<small>${topOf(x.saves, KIND)}</small></td>
+        <td class="num">${x.approves}${x.pinfail ? `<small>PIN ผิด ${x.pinfail}</small>` : ''}</td>
+        <td class="num">${x.ai}${x.aiFail ? `<small>ไม่สำเร็จ ${x.aiFail}</small>` : ''}<small>${Object.keys(x.aiFeat).sort((a, b) => x.aiFeat[b].calls - x.aiFeat[a].calls).map(k => `${escA(FL[k] || k)} ${x.aiFeat[k].calls}`).join(' · ')}</small></td>
+        <td class="num">$${x.usd.toFixed(2)}</td><td class="num">${escA(fmtT(x.last))}</td></tr>`; }).join('')
+      : `<tr><td colspan="7" class="muted">ยังไม่มีการใช้งานในเดือนนี้</td></tr>`;
+    $('#us-recent').innerHTML = r.recent.length ? r.recent.map(e => `<li><b>${escA(e.name)}</b> ${escA(ACT[e.action] || e.action)} ${escA(e.action === 'admin' || e.action === 'import' ? (ADM[e.what] || e.what) : e.action === 'approve' || e.action === 'return' || e.action === 'pinfail' ? (FLOWN[e.what] || e.what) : (KIND[e.what] || e.what))} ${escA(e.target)} <span class="muted">${escA(fmtT(e.at))}${e.area ? ' · ' + escA(e.area) : ''}</span></li>`).join('') : '<li class="muted">ยังไม่มี</li>';
+    $('#us-csv').disabled = !r.people.length;
+  }
+  async function loadUsage(month) {
+    say('#st-us', 'กำลังโหลด…');
+    try { const r = await call(Object.assign({ action: 'usage' }, month ? { month } : {})); if (!r.ok) throw new Error(r.error || 'ตอบกลับผิดปกติ'); showUsage(r); say('#st-us', ''); }
+    catch (e) { say('#st-us', 'โหลดข้อมูลการใช้งานไม่สำเร็จ: ' + e.message + ' (ถ้าเพิ่งอัปเดตแอป ต้อง Deploy Apps Script เวอร์ชันใหม่ก่อน)'); }
+  }
+  $('#us-reload').onclick = () => loadUsage($('#us-month').value);
+  $('#us-month').onchange = () => loadUsage($('#us-month').value);
+  $('#us-csv').onclick = () => {
+    if (!usage) return;
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['month', 'user', 'name', 'visits', 'pages', 'saves', 'deletes', 'approves', 'ai_calls', 'ai_usd', 'last']]
+      .concat(usage.people.map(x => [usage.month, x.user, x.name, x.visits, topOf(x.tabs, TABS), Object.values(x.saves).reduce((a, b) => a + b, 0), x.deletes, x.approves, x.ai, x.usd.toFixed(4), x.last ? new Date(x.last).toISOString() : '']));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'IE-Studio-usage_' + usage.month + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  };
   $('#ai-save').onclick = async () => {
     const routes = {}; $$('[data-ai]').forEach(sl => { routes[sl.dataset.ai] = sl.value; });
     const effort = {}; $$('[data-eff]').forEach(sl => { if (sl.value) effort[sl.dataset.eff] = sl.value; });
