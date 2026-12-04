@@ -31,9 +31,10 @@
   .adm .linkbox{word-break:break-all;font-size:12px;background:#f1f5f9;border-radius:8px;padding:8px 10px;margin-top:8px}
 .ai-keys{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.ai-keys span{font-size:13px;padding:3px 10px;border-radius:999px;background:#eef2f6;color:#566a7d}.ai-keys span.on{background:#e4f6ef;color:#12735a}
   .ai-table{width:100%;border-collapse:collapse;font-size:14px}.ai-table th,.ai-table td{text-align:left;padding:8px 6px;border-bottom:1px solid #e3ecf4;vertical-align:top}.ai-table select{min-width:140px}.ai-table small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-  .adm label.ai-chk{display:flex;gap:10px;align-items:center;margin-top:12px}.adm label.ai-chk input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px}.ai-grid input{width:100%;margin-top:4px}
+  .adm label.ai-chk{display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px;padding:4px 0;cursor:pointer}.adm label.ai-chk input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0}.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 14px}.ai-grid input{width:100%;margin-top:4px}
   .us-tot{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0;font-size:14px}.us-tot b{font-size:18px}
   .us-table td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.us-table td.us-user{min-width:9em;white-space:nowrap}.us-table tr.us-main td{border-bottom:0;padding-bottom:2px}.us-table tr.us-sub td{padding-top:0;color:var(--muted);font-size:12px;white-space:normal}.us-table th.num,.us-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  @media(max-width:640px){.us-wrap{overflow:visible}.us-table,.us-table tbody{display:block;width:100%}.us-table thead{display:none}.us-table tr.us-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:10px 12px 8px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;margin-top:10px}.us-table tr.us-sub{display:block;padding:0 12px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}.us-table tr.us-main td,.us-table tr.us-sub td{display:block;padding:0;border:0}.us-table td.us-user{grid-column:1/-1;white-space:normal;min-width:0}.us-table td.num{text-align:left}.us-table td.num::before{content:attr(data-l);display:block;color:var(--muted);font-size:11px;white-space:normal}.us-table tr.us-sub td{padding-top:6px;border-top:1px dashed var(--line)}}
   .us-recent{margin-top:12px;font-size:14px}.us-recent ol{margin:8px 0 0;padding-left:20px;max-height:320px;overflow:auto}.us-recent li{margin:3px 0}.us-recent .muted{font-size:12px}
   .ai-spend{margin-top:12px;font-size:14px}.ai-spend .bar{height:8px;border-radius:999px;background:#e3ecf4;overflow:hidden;margin-top:6px;max-width:420px}.ai-spend .bar i{display:block;height:100%;background:#15856b}.ai-spend.near .bar i{background:#4f6478}.ai-spend.over .bar i{background:#c0392b}.ai-spend.over b{color:#b3261e}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.filebtn:focus-within{outline:3px solid #008ff0;outline-offset:2px}</style>
@@ -139,7 +140,7 @@
     <h2>8. การใช้งาน — ใครใช้อะไร เท่าไหร่</h2>
     <div class="row"><label>เดือน <select id="us-month"></select></label><button id="us-reload" class="ghost" type="button">โหลดใหม่</button><button id="us-csv" class="ghost" type="button" disabled>⬇ CSV</button></div>
     <div id="us-tot" class="us-tot"></div>
-    <div class="table-scroll"><table class="ai-table us-table"><thead><tr><th>ผู้ใช้</th><th class="num">เปิดหน้า</th><th class="num">บันทึก / ลบ</th><th class="num">อนุมัติ</th><th class="num">AI (ครั้ง)</th><th class="num">ค่า AI</th><th class="num">ใช้ล่าสุด</th></tr></thead><tbody id="us-body"></tbody></table></div>
+    <div class="table-scroll us-wrap"><table class="ai-table us-table"><thead><tr><th>ผู้ใช้</th><th class="num">เปิดหน้า</th><th class="num">บันทึก / ลบ</th><th class="num">อนุมัติ</th><th class="num">AI (ครั้ง)</th><th class="num">ค่า AI</th><th class="num">ใช้ล่าสุด</th></tr></thead><tbody id="us-body"></tbody></table></div>
     <details class="us-recent"><summary>กิจกรรมล่าสุด (บันทึก ลบ อนุมัติ ตั้งค่า)</summary><ol id="us-recent"></ol></details>
     <p id="st-us" class="muted" role="status"></p>
     <p class="muted">บันทึกเฉพาะ ใคร · ทำอะไร · เมื่อไหร่ (ไม่เก็บเนื้อหางาน) · ชื่อผู้ใช้มาจากการเข้าสู่ระบบ CPS Digital Platform · การเปิดหน้านับไม่เกิน 1 ครั้งต่อหน้าต่อ 30 นาที · ข้อมูลอยู่ใน sheet <code>activity_log</code> และ <code>ai_log</code> · เริ่มบันทึกการเปิดหน้าและการบันทึกตั้งแต่ 3 ธ.ค. 2569</p>
@@ -148,6 +149,6 @@
 </div>
 
 <div id="toast" role="status"></div>
-<script src="admin.js?v=202612031100"></script>
+<script src="admin.js?v=202612041000"></script>
 </body>
 </html>

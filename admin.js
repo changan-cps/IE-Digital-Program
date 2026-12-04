@@ -181,8 +181,8 @@
       const sub = [topOf(x.tabs, TABS) && 'เปิด: ' + topOf(x.tabs, TABS), topOf(x.saves, KIND) && 'บันทึก: ' + topOf(x.saves, KIND),
         x.pinfail && 'PIN ผิด ' + x.pinfail, feat && 'AI: ' + feat, x.aiFail && 'AI ไม่สำเร็จ ' + x.aiFail].filter(Boolean).join(' · ');
       return `<tr class="us-main"><td class="us-user"><b>${escA(x.name)}</b>${x.name !== x.user ? `<small>${escA(x.user)}</small>` : ''}</td>
-        <td class="num">${x.visits}</td><td class="num">${sv} / ${x.deletes}</td><td class="num">${x.approves}</td><td class="num">${x.ai}</td>
-        <td class="num">$${x.usd.toFixed(2)}</td><td class="num">${escA(fmtT(x.last))}</td></tr>
+        <td class="num" data-l="เปิดหน้า">${x.visits}</td><td class="num" data-l="บันทึก / ลบ">${sv} / ${x.deletes}</td><td class="num" data-l="อนุมัติ">${x.approves}</td><td class="num" data-l="AI (ครั้ง)">${x.ai}</td>
+        <td class="num" data-l="ค่า AI">$${x.usd.toFixed(2)}</td><td class="num" data-l="ใช้ล่าสุด">${escA(fmtT(x.last))}</td></tr>
         <tr class="us-sub"><td colspan="7">${sub || '—'}</td></tr>`; }).join('')
       : `<tr><td colspan="7" class="muted">ยังไม่มีการใช้งานในเดือนนี้</td></tr>`;
     $('#us-recent').innerHTML = r.recent.length ? r.recent.map(e => `<li><b>${escA(e.name)}</b> ${e.action === 'admin' || e.action === 'import' ? '' : escA(ACT[e.action] || e.action)} ${escA(e.action === 'admin' || e.action === 'import' ? (ADM[e.what] || ACT[e.action] || e.what) : e.action === 'approve' || e.action === 'return' || e.action === 'pinfail' ? (FLOWN[e.what] || e.what) : (KIND[e.what] || e.what))} ${escA(e.target)} <span class="muted">${escA(fmtT(e.at))}${e.area ? ' · ' + escA(e.area) : ''}</span></li>`).join('') : '<li class="muted">ยังไม่มี</li>';
