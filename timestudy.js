@@ -64,7 +64,10 @@
     // จัดกลุ่มรอบจับเวลาตามสถานี (แยกตามพื้นที่ด้วย เผื่อดูรวมหลายทีม)
     const groups = new Map();
     for (const s of studies) { const k = [s.workshop, s.group, s.team, G.key(s)].join('§'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
-    const blocks = [...groups.values()].map(list => {
+    const areaOf = x => [x.workshop, x.group, x.team].filter(Boolean).join(' / ');
+    const glist = [...groups.values()]; if (!can) glist.sort((a, b) => areaOf(a[0]).localeCompare(areaOf(b[0])));
+    const fold = !can || glist.length > 6;   // หลายสถานี: พับรอบไว้ใต้แถวสรุป
+    const blocks = glist.map(list => {
       const rounds = list.slice().sort((x, y) => (x.updatedAt || 0) - (y.updatedAt || 0));
       const agg = G.aggregate(rounds); const head = rounds[rounds.length - 1];
       const tots = rounds.map(s => U().totals(s.elements).ct), iMax = tots.indexOf(Math.max(...tots));
@@ -73,17 +76,24 @@
       const label = (head.station || head.name || 'ไม่มีชื่อ');
       return `<section class="panel ts-group">
         <div class="sb-grouphead">
-          <div><span class="sb-model" translate="no">${esc(label)}</span> ${head.station && head.name && !String(head.name).includes(head.station) ? U().ud(head.name) : ''}${can ? '' : ' · ' + esc([head.workshop, head.group, head.team].filter(Boolean).join('/'))}</div>
+          <div><span class="sb-model" translate="no">${esc(label)}</span> ${head.station && head.name && !String(head.name).includes(head.station) ? U().ud(head.name) : ''}</div>
           <div class="sb-grouphead-r"><b>${agg.n}</b> รอบ · CT เฉลี่ย <b>${fmt(agg.ctAvg)}</b> วิ · สูงสุด <b>${fmt(agg.ctMax)}</b> · ต่ำสุด <b>${fmt(agg.ctMin)}</b>${can ? ` <button class="mini ghost" data-round="${head.id}">＋ จับรอบใหม่</button>` : ''}</div>
         </div>
-        <div class="recent">${rounds.map((s, i) => { const t = U().totals(s.elements); return `<div class="recent-row ts-row">
+        ${fold ? '<details class="ts-rounds"><summary>รอบจับเวลาทั้งหมด</summary>' : ''}<div class="recent">${rounds.map((s, i) => { const t = U().totals(s.elements); return `<div class="recent-row ts-row">
             <span class="tag">รอบ ${i + 1}</span>${i === iMax ? maxTag : ''}
             <small>${s.operator ? U().ud(s.operator) + ' · ' : ''}${esc(U().dateTxt(s.date))}</small>
             <em>${fmt(t.ct)} วิ · VA ${fmt(t.vaPct)}%</em>
             <span class="row-btns"><button data-edit="${s.id}" aria-label="${can ? 'เปิด' : 'ดู'} ${esc(label)} รอบ ${i + 1}">${can ? 'เปิด' : 'ดู'}</button>${can ? (submittedFor(s) ? '<span class="row-lock" title="ล็อก: ใช้กับ OIS ที่ส่งอนุมัติแล้ว" ><span aria-hidden="true">🔒</span> ล็อก</span>' : `<details class="row-more"><summary aria-label="เพิ่มเติม ${esc(label)} รอบ ${i + 1}">⋯</summary><button class="del" data-del="${s.id}" aria-label="ลบ ${esc(label)} รอบ ${i + 1}">ลบ</button></details>`) : ''}</span>
-          </div>`; }).join('')}</div>
+          </div>`; }).join('')}</div>${fold ? '</details>' : ''}
       </section>`;
     });
+    function listHtml() {
+      if (can) return blocks.join('');
+      let out = '', cur = null, buf = [], nSt = 0;
+      const flush = () => { if (cur !== null) out += `<details class="ts-area"><summary class="ts-area-h"><span translate="no">${esc(cur || '—')}</span> <small><b>${nSt}</b> สถานี</small></summary>${buf.join('')}</details>`; };
+      glist.forEach((list, i) => { const a = areaOf(list[0]); if (a !== cur) { flush(); cur = a; buf = []; nSt = 0; } buf.push(blocks[i]); nSt++; });
+      flush(); return out;
+    }
     const dr = can ? readDraft() : null;
     host.innerHTML = `
       ${dr ? `<div class="ts-draft" role="status"><span>มีร่าง Time Study ที่ยังไม่ได้บันทึก · ${esc(dr.s.station || dr.s.name || 'ไม่มีชื่อ')} · ${(dr.s.elements || []).length} element · ${U().dateTxt(dr.at, true)}</span><button class="primary" id="ts-draft-go">กู้คืนร่าง</button><button id="ts-draft-drop">ทิ้งร่าง</button></div>` : ''}
@@ -94,7 +104,7 @@
       ${can ? batchHtml() + aiDraftsHtml() : ''}
       ${!can ? '<div class="ro-banner">👁️ โหมดวิเคราะห์ (อ่านอย่างเดียว) — รวมข้อมูลหลายทีม</div>' : ''}
       ${studies.length > 3 ? '<label class="list-search"><span class="vh">ค้นหา</span><input type="search" id="ts-q" placeholder="ค้นหาสถานี / ชื่องาน / ผู้ปฏิบัติงาน"></label>' : ''}
-      ${!studies.length ? '<div class="blank">ยังไม่มี Time Study ในพื้นที่นี้</div>' : '<p class="hint" style="margin:0 0 12px">รอบจับเวลาที่ใช้รหัสสถานีเดียวกันจะถูกรวมเป็นกลุ่มเดียว และคำนวณค่าเฉลี่ยให้อัตโนมัติ</p>' + blocks.join('')}`;
+      ${!studies.length ? '<div class="blank">ยังไม่มี Time Study ในพื้นที่นี้</div>' : '<p class="hint" style="margin:0 0 12px">รอบจับเวลาที่ใช้รหัสสถานีเดียวกันจะถูกรวมเป็นกลุ่มเดียว และคำนวณค่าเฉลี่ยให้อัตโนมัติ</p>' + listHtml()}`;
     const nb = host.querySelector('#ts-new'); if (nb) nb.onclick = () => { editing = blank(); renderEditor(); scrollTo(0, 0); };
     if (can) wireBatch();
     const dg = host.querySelector('#ts-draft-go'); if (dg) dg.onclick = () => { const d = readDraft(); if (!d) return renderList(); editing = d.s; snaps.set(editing, ''); laps = []; renderEditor(); scrollTo(0, 0); U().toast('กู้คืนร่างแล้ว — วิดีโอไม่ถูกเก็บในร่าง ถ้าจะจับเวลาต่อให้เลือกไฟล์วิดีโอเดิมอีกครั้ง', 7000); };
@@ -106,7 +116,7 @@
       const lk = submittedFor(s); if (lk) { U().toast('รอบนี้ใช้กับ OIS ที่ส่งอนุมัติแล้ว — ลบไม่ได้จนกว่าจะถอนการส่งหรือถูกส่งกลับแก้ไข' + ` (${lk.station})`, 6000); return; }
       D().removeUndo('studies', b.dataset.del, 'ลบรอบจับเวลาแล้ว', () => { if (k) G.flow(k, { noCreate: true }); renderList(); });   // ลบ/เลิกทำ ไม่สร้างงานวิเคราะห์ใหม่
     });
-    const q = host.querySelector('#ts-q'); if (q) { const run = () => { const v = q.value.trim().toLowerCase(); host.querySelectorAll('.ts-group').forEach(g => g.hidden = !!v && !g.textContent.toLowerCase().includes(v)); }; q.oninput = run; q.value = tsQuery; run(); q.addEventListener('input', () => tsQuery = q.value); }
+    const q = host.querySelector('#ts-q'); if (q) { const run = () => { const v = q.value.trim().toLowerCase(); host.querySelectorAll('.ts-group').forEach(g => { g.hidden = !!v && !g.textContent.toLowerCase().includes(v); const d = g.querySelector('details.ts-rounds'); if (d && v) d.open = !g.hidden; }); host.querySelectorAll('.ts-area').forEach(a => { a.hidden = !!v && !a.querySelector('.ts-group:not([hidden])'); if (v) a.open = !a.hidden; }); }; q.oninput = run; q.value = tsQuery; run(); q.addEventListener('input', () => tsQuery = q.value); }
   }
   // รอบใหม่ของสถานีเดิม: คัดลอกชื่อขั้นตอน ประเภท และคะแนนมาให้ เหลือแค่จับเวลา
   function newRound(prev) {
