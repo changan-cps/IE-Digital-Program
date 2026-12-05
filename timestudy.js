@@ -114,7 +114,10 @@
     host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const s = D().listStudies().find(x => x.id === b.dataset.del); const k = s ? G.key(s) : '';
       const lk = submittedFor(s); if (lk) { U().toast('รอบนี้ใช้กับ OIS ที่ส่งอนุมัติแล้ว — ลบไม่ได้จนกว่าจะถอนการส่งหรือถูกส่งกลับแก้ไข' + ` (${lk.station})`, 6000); return; }
-      D().removeUndo('studies', b.dataset.del, 'ลบรอบจับเวลาแล้ว', () => { if (k) G.flow(k, { noCreate: true }); renderList(); });   // ลบ/เลิกทำ ไม่สร้างงานวิเคราะห์ใหม่
+      // ลบรอบสุดท้ายของสถานี: เอาแถวสถานีที่ระบบสร้างจาก Time Study ออกจากสมดุลสถานีด้วย (เลิกทำได้ทั้งคู่)
+      const left = k ? G.roundsOf(k).filter(x => x.id !== s.id).length : 1;
+      const also = left ? [] : D().listStations().filter(r => G.key(r) === k && Number(r.rounds) > 0).map(r => ['stations', r.id]);
+      D().removeUndo('studies', b.dataset.del, also.length ? 'ลบรอบจับเวลาแล้ว · เอาสถานีออกจากสมดุลสถานีด้วย' : 'ลบรอบจับเวลาแล้ว', () => { if (k) G.flow(k, { noCreate: true }); renderList(); }, also);   // ลบ/เลิกทำ ไม่สร้างงานวิเคราะห์ใหม่
     });
     const q = host.querySelector('#ts-q'); if (q) { const run = () => { const v = q.value.trim().toLowerCase(); host.querySelectorAll('.ts-group').forEach(g => { g.hidden = !!v && !g.textContent.toLowerCase().includes(v); const d = g.querySelector('details.ts-rounds'); if (d && v) d.open = !g.hidden; }); host.querySelectorAll('.ts-area').forEach(a => { a.hidden = !!v && !a.querySelector('.ts-group:not([hidden])'); if (v) a.open = !a.hidden; }); }; q.oninput = run; q.value = tsQuery; run(); q.addEventListener('input', () => tsQuery = q.value); }
   }

@@ -502,15 +502,16 @@
     return d.toLocaleString(L === 'en' ? 'en-GB' : L === 'th' ? 'th-TH' : 'zh-CN', Object.assign({ day: 'numeric', month: 'short', year: 'numeric' }, time ? { hour: '2-digit', minute: '2-digit' } : {})).replace('Sept', 'Sep');
   }
   // ลบแบบเลิกทำได้ 10 วินาที (แทนการถามยืนยัน)
-  function removeUndo(kind, id, msg, after) {
+  function removeUndo(kind, id, msg, after, also) {   // also: [[kind, id], ...] ลบไปด้วยกัน และกู้คืนด้วยกัน
     const rec = (store[kind] || []).find(x => x.id === id); if (!rec) return;
     const copy = JSON.parse(JSON.stringify(rec));
-    remove(kind, id); if (after) after();
+    const extra = (also || []).map(([k, i]) => [k, (store[k] || []).find(x => x.id === i)]).filter(x => x[1]).map(([k, r]) => [k, JSON.parse(JSON.stringify(r))]);
+    remove(kind, id); extra.forEach(([k, r]) => remove(k, r.id)); if (after) after();
     const t = $('#toast'); if (!t) return;
     t.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="toast-undo">เลิกทำ</button>`;
     t.classList.add('show', 'has-action'); clearTimeout(toastT);
     const hide = () => t.classList.remove('show', 'has-action');
-    t.querySelector('.toast-undo').onclick = () => { hide(); store[kind].push(copy); persist(); upsert(kind, copy); if (after) after(); toast('กู้คืนแล้ว'); };
+    t.querySelector('.toast-undo').onclick = () => { hide(); store[kind].push(copy); extra.forEach(([k, r]) => store[k].push(r)); persist(); upsert(kind, copy); extra.forEach(([k, r]) => upsert(k, r)); if (after) after(); toast('กู้คืนแล้ว'); };
     toastT = setTimeout(hide, 10000);
   }
   // คู่มือย่อ (ปุ่ม ? บนแถบบน)
